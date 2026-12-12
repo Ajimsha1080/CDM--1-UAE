@@ -45,3 +45,30 @@ def test_dockerfile_sets_entrypoint():
     compose_text = Path("docker-compose.yml").read_text(encoding="utf-8")
     assert "CDM_BOOTSTRAP_API_KEY_HASH" in compose_text
     assert "CDM_HMAC_SECRET" in compose_text
+
+
+def test_docker_entrypoint_runs_as_a_script_from_any_folder(tmp_path):
+    """As in the container: run as a program (only scripts/ on the path), not imported from the project folder."""
+    import subprocess
+    import sys
+
+    db_path = tmp_path / "api_keys.sqlite"
+    key_hash = hashlib.sha256(b"cdm_test_bootstrap_key_654321").hexdigest()
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    env.update(CDM_KEY_DB=str(db_path), CDM_BOOTSTRAP_API_KEY_HASH=key_hash)
+    script = Path("scripts/docker_entrypoint.py").resolve()
+    done = subprocess.run([sys.executable, str(script), sys.executable, "-c", "pass"], cwd=tmp_path, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert "No module named 'api'" not in done.stderr
+    with sqlite3.connect(str(db_path)) as conn:
+        assert conn.execute("SELECT key_hash FROM api_keys").fetchall() == [(key_hash,)]
+
+
+def test_the_image_keeps_its_databases_in_one_folder_and_copies_files_once():
+    dockerfile = Path("Dockerfile").read_text(encoding="utf-8")
+    # The entrypoint registers the bootstrap key in /data; the server must look there too, not in experiments/
+    assert "CDM_DATA_DIR=/data" in dockerfile
+    # A recursive chown after copying the libraries wrote a second full copy of them into the image
+    commands = [line for line in dockerfile.splitlines() if not line.lstrip().startswith("#")]
+    assert not any("chown -R" in line for line in commands)
+    assert "COPY --chown=cdmuser:cdmuser --from=builder /root/.local" in dockerfile

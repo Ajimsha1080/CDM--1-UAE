@@ -12,6 +12,12 @@ import sys
 import time
 from pathlib import Path
 
+# The app sits one folder up (/app in the image). Python puts only this script's folder (/app/scripts) on the path,
+# so without this, importing api failed and a container given CDM_BOOTSTRAP_API_KEY_HASH exited at startup.
+APP_DIR = str(Path(__file__).resolve().parent.parent)
+if APP_DIR not in sys.path:
+    sys.path.insert(0, APP_DIR)
+
 
 def bootstrap_api_key() -> None:
     key_hash = os.environ.get("CDM_BOOTSTRAP_API_KEY_HASH", "").strip()

@@ -40,13 +40,14 @@ RUN groupadd -r -g 10001 cdmuser && \
 
 WORKDIR /app
 
-# Copy installed python dependencies from builder
-COPY --from=builder /root/.local /home/cdmuser/.local
+# Copy installed python dependencies from builder. Owned by the app user as they are copied: a chown -R afterwards
+# made Docker write a second full copy of every library (several GB, and most of the build time).
+COPY --chown=cdmuser:cdmuser --from=builder /root/.local /home/cdmuser/.local
 
 # The pinned text encoder. Its folder names model and version, and networks record that name, so a network is never
 # scored with a different encoder than the one it learned from. Set CDM_TEXT_ENCODER= (empty) to turn it off.
 ARG TEXT_ENCODER_DIR=/opt/text-encoders/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211
-COPY --from=builder /build/text-encoder ${TEXT_ENCODER_DIR}
+COPY --chown=cdmuser:cdmuser --from=builder /build/text-encoder ${TEXT_ENCODER_DIR}
 ENV CDM_TEXT_ENCODER=${TEXT_ENCODER_DIR}
 
 # Ensure path includes user site-packages
@@ -55,19 +56,21 @@ ENV PATH=/home/cdmuser/.local/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     CDM_ENV=production \
+    CDM_DATA_DIR=/data \
     PORT=8000
 
 # Copy application source code
-COPY cdm/ ./cdm/
-COPY sdk/ ./sdk/
-COPY api/ ./api/
-COPY scripts/docker_entrypoint.py ./scripts/docker_entrypoint.py
+COPY --chown=cdmuser:cdmuser cdm/ ./cdm/
+COPY --chown=cdmuser:cdmuser sdk/ ./sdk/
+COPY --chown=cdmuser:cdmuser api/ ./api/
+COPY --chown=cdmuser:cdmuser scripts/docker_entrypoint.py ./scripts/docker_entrypoint.py
 
 ENV HF_HOME=/home/cdmuser/.cache/huggingface
 
-# Prepare directories and assign permissions to non-root user
+# Writable folders for the non-root user. Everything copied above is already its own; these are new and empty. All
+# databases live in /data (CDM_DATA_DIR), where the entrypoint also registers the bootstrap key.
 RUN mkdir -p /app/experiments /data /home/cdmuser/.cache/huggingface \
-    && chown -R cdmuser:cdmuser /app /data /home/cdmuser
+    && chown cdmuser:cdmuser /app /app/experiments /data /home/cdmuser /home/cdmuser/.cache /home/cdmuser/.cache/huggingface
 
 USER cdmuser
 

@@ -34,6 +34,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing in an Arabic message. English text gives the same vector as before. Networks trained with v1 still load and
   score, and retrain with v2 in the background at the workflow's next decision.
 
+### Fixed
+- The Docker entrypoint failed with `No module named 'api'` whenever `CDM_BOOTSTRAP_API_KEY_HASH` was set, so the
+  container exited at startup: run as a script, Python saw only `/app/scripts`. It now puts the app folder on the path.
+- Run without `docker-compose.yml`, the image registered the bootstrap key in `/data` but the server looked in
+  `experiments/` and refused to start with no keys. The image now sets `CDM_DATA_DIR=/data` for every database.
+- The image copied its Python libraries twice: a `chown -R` after copying them made Docker write a second full copy.
+  Files are now owned by the app user as they are copied (`COPY --chown`), and `__pycache__` folders below the top
+  level are no longer copied in.
+
 ## [1.1.0] - 2026-12-12 (Pilot Release)
 
 CDM is no longer a customer-support model. Any domain runs as a tenant-defined workflow, decided by rules and a
