@@ -11,7 +11,7 @@ Validates:
 
 from typing import Tuple
 import pytest
-from cdm.cognitive.state import GoalNode, WorldState, ReasoningTrace, Plan, ExecutedActionStep
+from cdm.cognitive.state import GoalNode, WorldState, ReasoningTrace, Plan
 from cdm.planning.planning_engine import PlanningEngine
 
 Tuple_Plan_Goal_World = Tuple[PlanningEngine, Plan, GoalNode, WorldState]

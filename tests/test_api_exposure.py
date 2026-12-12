@@ -1,7 +1,5 @@
 """Regression tests for Part 5: API Exposure, CORS, Env Helpers, Diagnostics Auth, Atomic Batch Limits."""
 
-import os
-import pytest
 from fastapi.testclient import TestClient
 
 from cdm.config.env import get_env, get_cors_origins

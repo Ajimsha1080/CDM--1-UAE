@@ -1,6 +1,5 @@
 """Tests for CDM-1 Phase 3: Adaptation Gatekeeper, and Cognitive Evaluation."""
 
-import pytest
 from cdm.learning.adaptation import AdaptationGatekeeper
 from cdm.evaluation.evaluator import CognitiveEvaluator
 from cdm.cognitive.state import CognitiveEngineResult, ReasoningTrace

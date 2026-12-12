@@ -5,7 +5,6 @@ import tempfile
 import pytest
 from cdm.inference.provenance import (
     PredictionProvenance,
-    _load_runtime_secrets,
     reload_runtime_secrets,
 )
 

@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from api.main import app, KEY_MANAGER
-from sdk.cdm_sdk import CDM, CDMAuthenticationError, CDMError
+from sdk.cdm_sdk import CDM, CDMError
 
 TEST_API_KEY = "cdm_test_runner_valid_suite_key"
 

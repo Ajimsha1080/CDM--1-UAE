@@ -1,6 +1,5 @@
 """Regression tests for Part 7: Hash-Chained Audit Trail & Tamper Detection."""
 
-import os
 import json
 import tempfile
 import subprocess

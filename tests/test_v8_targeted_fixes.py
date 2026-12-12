@@ -26,23 +26,19 @@ import json
 import tempfile
 import multiprocessing
 import pytest
-from fastapi.testclient import TestClient
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives import serialization
 
-from cdm.cognitive.state import GoalNode, WorldState, ReasoningTrace, ExecutedActionStep
+from cdm.cognitive.state import GoalNode, WorldState, ReasoningTrace
 from cdm.planning.planning_engine import PlanningEngine
-from cdm.learning.feedback import FeedbackCollector, FeedbackEvent
+from cdm.learning.feedback import FeedbackCollector
 from cdm.inference.provenance import PredictionProvenance
 from cdm.security.manifest_verification import (
     sign_manifest,
-    verify_manifest_signature,
     verify_checkpoint_authenticity,
     SecurityVerificationError,
     compute_file_sha256,
-    TRUSTED_RELEASE_PUBLIC_KEY,
 )
-from api.main import app
 
 
 # =========================================================================

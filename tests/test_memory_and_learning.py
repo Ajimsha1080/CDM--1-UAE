@@ -1,8 +1,6 @@
 """Unit tests for Cognitive Memory Subsystems and Feedback Learning.
 """
 
-import time
-import pytest
 from cdm.memory.episodic import EpisodicMemory, MemoryRecord
 from cdm.memory.semantic import SemanticMemory, PolicyRule
 from cdm.memory.procedural import ProceduralMemory, OperationalProcedure

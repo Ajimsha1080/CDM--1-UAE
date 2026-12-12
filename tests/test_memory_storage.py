@@ -2,11 +2,8 @@
 
 import os
 import tempfile
-import time
-import pytest
 from cdm.memory.storage import SQLiteMemoryStorage
 from cdm.memory.episodic import EpisodicMemory, MemoryRecord
-from cdm.memory.semantic import SemanticMemory, PolicyRule
 
 
 def test_sqlite_persistence_and_similarity():

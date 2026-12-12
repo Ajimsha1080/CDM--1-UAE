@@ -10,14 +10,11 @@ Validates:
 import os
 import tempfile
 import threading
-import pytest
-from fastapi.testclient import TestClient
 
 from cdm.cognitive.state import GoalNode, WorldState, ReasoningTrace
 from cdm.planning.planning_engine import PlanningEngine
-from cdm.learning.feedback import FeedbackCollector, FeedbackEvent
+from cdm.learning.feedback import FeedbackCollector
 from cdm.context.context_engine import ContextEngine
-from api.main import app
 
 
 # =========================================================================

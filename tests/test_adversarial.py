@@ -9,12 +9,11 @@ Verifies:
 
 import os
 import tempfile
-import pytest
 
 from cdm.agent.loop import AgentControlLoop, AgentStore, AgentActionProposal
 from cdm.llm import MockLLMProvider, validate_and_repair_json, LLMMessage
 from cdm.gate import PolicyGate, ProposedAction, GateDecisionType
-from cdm.execution.tools.base import BaseTool, ToolResult
+from cdm.execution.tools.base import BaseTool
 
 
 class InjectedTool(BaseTool):

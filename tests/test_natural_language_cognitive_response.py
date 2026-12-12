@@ -10,10 +10,9 @@ Verifies the versioned, documented response schema and validation guarantees:
 """
 
 import pytest
-import time
 from fastapi.testclient import TestClient
 
-from api.main import app, KEY_MANAGER, CognitiveProcessResponse
+from api.main import app, KEY_MANAGER
 from cdm.cognitive.state import CognitiveEngineResult
 from cdm.synthesis.answer_validator import AnswerValidator
 

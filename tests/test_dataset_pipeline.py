@@ -3,8 +3,6 @@
 
 import os
 import tempfile
-import pytest
-import torch
 from cdm.data.curated_corpus import (
     build_curated_decision_corpus,
     save_dataset_to_disk,
@@ -12,7 +10,6 @@ from cdm.data.curated_corpus import (
 )
 from cdm.data.preprocessor import DecisionPreprocessor
 from cdm.data.dataset_loader import DecisionDataset, collate_decision_batch, split_dataset
-from cdm.config.feature_schema import FeatureSchema
 
 
 def test_curated_corpus_generation_and_serialization():

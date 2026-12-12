@@ -1,8 +1,5 @@
 """Tests for CDM-1 Document Intelligence, PDF/DOCX/TXT extraction, and tenant-isolated RAG."""
 
-import os
-import io
-import pytest
 from cdm.retrieval.document_extractor import DocumentExtractor, TenantDocumentManager, ExtractedChunk
 from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
 from cdm.retrieval.vector_store import PersistentVectorStore

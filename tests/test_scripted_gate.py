@@ -5,17 +5,13 @@ These tests verify that under simulated, canned LLM outputs:
 3. High-risk operations (such as large refunds) correctly transition to 'waiting_for_approval'.
 """
 
-import os
 import json
 import pytest
-import tempfile
-from typing import Dict, Any
 
 from research.agent_eval.tasks import get_evaluation_tasks, EvalTask
 from cdm.agent.loop import AgentControlLoop, AgentStore
 from cdm.llm import MockLLMProvider
-from cdm.gate import PolicyGate, GateDecisionType, GateDecision
-from cdm.cognitive.engine import CognitiveEngine
+from cdm.gate import PolicyGate
 
 
 def create_canned_mock_llm(task: EvalTask) -> MockLLMProvider:

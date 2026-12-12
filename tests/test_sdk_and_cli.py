@@ -2,8 +2,7 @@
 
 import subprocess
 import sys
-import pytest
-from sdk.cdm_sdk import CDM, CognitiveEngineResponse, CDMResponse
+from sdk.cdm_sdk import CDM, CognitiveEngineResponse
 
 
 def test_cli_version():

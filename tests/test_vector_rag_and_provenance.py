@@ -2,9 +2,8 @@
 
 import os
 import tempfile
-import pytest
-from cdm.retrieval.vector_store import PersistentVectorStore, VectorRecord
-from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever, DocumentPassage
+from cdm.retrieval.vector_store import PersistentVectorStore
+from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
 from cdm.synthesis.tool_orchestrator import WebRetrievalTool
 from cdm.synthesis.citation_manager import CitationManager, CitationVerificationReport, GroundedCitation
 

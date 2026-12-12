@@ -5,7 +5,6 @@ from cdm.gate.policy_gate import (
     PolicyGate,
     ProposedAction,
     GateDecisionType,
-    ToolRiskClass,
 )
 
 

@@ -27,10 +27,9 @@ from cdm.cognitive.state import CognitiveEngineResult
 from cdm.cognitive.engine import CognitiveEngine
 from cdm.synthesis.answer_synthesizer import (
     AnswerSynthesizer,
-    ExternalInformationRetriever,
     SynthesizedAnswer,
 )
-from cdm.inference.pipeline import CognitiveDecisionModel, DecisionResult
+from cdm.inference.pipeline import DecisionResult
 
 MODEL_PATH = "experiments/release/cdm-1-general"
 

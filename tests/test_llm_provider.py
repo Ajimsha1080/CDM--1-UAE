@@ -1,6 +1,5 @@
 """Unit tests for Layer 1 LLM Provider, strict schema validation, JSON repair, and tenant accounting."""
 
-import pytest
 from pydantic import BaseModel, Field
 from cdm.llm import (
     LLMMessage,

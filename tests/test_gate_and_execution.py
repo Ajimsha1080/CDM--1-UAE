@@ -2,7 +2,6 @@
 
 import os
 import tempfile
-import pytest
 
 from cdm.gate import PolicyGate, ProposedAction, GateDecisionType
 from cdm.cognitive.state import WorldState, WorldEntity

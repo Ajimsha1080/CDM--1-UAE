@@ -8,13 +8,12 @@ Verifies:
 5. SWE-bench evaluation runner and configs never enable allow_host.
 """
 
-import pytest
 from unittest.mock import patch
 
 from cdm.execution.tools.shell_tool import SandboxedShellTool
 from cdm.execution.tools.engineering_tools import RunTestsTool
 from cdm.agent.loop import AgentControlLoop
-from research.swe_eval.configs import CONFIG_DEFINITIONS, build_configured_loop, EvalConfigName
+from research.swe_eval.configs import CONFIG_DEFINITIONS, build_configured_loop
 
 
 def test_shell_tool_refuses_host_execution_when_docker_unavailable():

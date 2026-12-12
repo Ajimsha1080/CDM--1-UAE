@@ -10,7 +10,6 @@ Verifies:
 """
 
 import os
-import time
 import tempfile
 import threading
 import pytest

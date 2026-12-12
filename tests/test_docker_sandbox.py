@@ -15,7 +15,6 @@ Verifies:
 import pytest
 import os
 import tempfile
-from unittest.mock import patch
 from cdm.execution.tools.shell_tool import SandboxedShellTool
 
 

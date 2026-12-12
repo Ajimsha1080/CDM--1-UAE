@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import pytest
 
-from scripts.check_leakage import check_leakage, normalize_template, token_jaccard
+from scripts.check_leakage import check_leakage
 from cdm.evaluation.benchmark import CDM1BenchmarkRunner
 
 

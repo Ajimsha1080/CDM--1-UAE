@@ -3,10 +3,9 @@
 import os
 import tempfile
 import pytest
-from unittest.mock import MagicMock
 
-from cdm.agent.loop import AgentControlLoop, AgentRunState, AgentActionProposal, AgentStore
-from cdm.llm.base import BaseLLMProvider, LLMMessage, LLMResponse
+from cdm.agent.loop import AgentControlLoop, AgentStore
+from cdm.llm.base import BaseLLMProvider, LLMResponse
 
 
 class MockLoopLLM(BaseLLMProvider):

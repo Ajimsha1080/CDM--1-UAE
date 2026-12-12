@@ -25,16 +25,15 @@ from fastapi.testclient import TestClient
 
 from cdm.cognitive.engine import CognitiveEngine
 from cdm.cognitive.state import CognitiveEngineResult
-from cdm.synthesis.router import IntentTaskRouter, CognitiveRoutePlan
+from cdm.synthesis.router import IntentTaskRouter
 from cdm.context.reference_resolver import ReferenceResolver
 from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever, DocumentPassage
-from cdm.synthesis.tool_orchestrator import ControlledToolOrchestrator, ToolExecutionRecord
-from cdm.synthesis.citation_manager import CitationManager, GroundedCitation
-from cdm.synthesis.answer_validator import AnswerValidator, AnswerValidationResult
+from cdm.synthesis.tool_orchestrator import ControlledToolOrchestrator
+from cdm.synthesis.citation_manager import CitationManager
+from cdm.synthesis.answer_validator import AnswerValidator
 from cdm.perception.multimodal_processor import MultimodalProcessor, MultimodalIngestionResult
 from cdm.evaluation.evaluator import CognitiveEvaluator, ComprehensiveEvaluationReport
 from cdm.execution.tools.base import BaseTool, ToolResult
-from cdm.learning.feedback import FeedbackCollector, UserOpinionFeedback
 from api.main import app, KEY_MANAGER, sanitize_trace_payload
 
 MODEL_PATH = "experiments/release/cdm-1-general"

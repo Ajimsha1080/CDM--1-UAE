@@ -7,15 +7,13 @@ import pytest
 import os
 import time
 import tempfile
-import uuid
-from typing import Dict, Any
 
-from cdm.cognitive.state import PerceptionResult, ContextFrame, GoalNode, WorldState, ReasoningTrace
+from cdm.cognitive.state import PerceptionResult, GoalNode, WorldState, ReasoningTrace
 from cdm.context.context_engine import ContextEngine
 from cdm.memory.embedder import SemanticMemoryEmbedder
 from cdm.memory.storage import SQLiteMemoryStorage
 from cdm.memory.episodic import EpisodicMemory, MemoryRecord
-from cdm.learning.feedback import FeedbackCollector, FeedbackEvent
+from cdm.learning.feedback import FeedbackCollector
 from cdm.learning.adaptation import AdaptationGatekeeper
 from cdm.planning.planning_engine import PlanningEngine
 

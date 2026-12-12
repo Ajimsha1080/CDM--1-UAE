@@ -1,19 +1,15 @@
 """Tests for release manifest integrity, Ed25519 digital signature, and multi-file tamper detection.
 """
 
-import os
 import json
 import pytest
-from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from cdm.security.manifest_verification import (
     sign_manifest,
-    verify_manifest_signature,
     verify_checkpoint_authenticity,
     compute_file_sha256,
     SecurityVerificationError,
-    TRUSTED_RELEASE_PUBLIC_KEY,
 )
 
 

@@ -5,9 +5,8 @@ import tempfile
 import pytest
 from fastapi.testclient import TestClient
 
-from cdm.agent.loop import AgentControlLoop, AgentStore, AgentRunState
+from cdm.agent.loop import AgentControlLoop, AgentStore
 from cdm.llm import MockLLMProvider
-from cdm.execution.tools import FileWriteTool, FileReadTool
 from api.main import app, KEY_MANAGER
 
 TEST_TENANT_A = "tenant_agent_alpha"

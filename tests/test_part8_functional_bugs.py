@@ -3,10 +3,8 @@
 import os
 import json
 import tempfile
-import pytest
 from fastapi.testclient import TestClient
 
-from cdm.inference.pipeline import CognitiveDecisionModel
 from cdm.llm.local_provider import MockLLMProvider
 from cdm.agent.loop import AgentControlLoop, AgentStore
 from scripts.check_no_skips import check_no_skips

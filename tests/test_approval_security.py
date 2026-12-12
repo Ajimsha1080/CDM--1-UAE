@@ -1,7 +1,6 @@
 """Tests for Cryptographically Verifiable, Expiring, Action-Bound Approvals in CDM-1."""
 
 import os
-import time
 import tempfile
 import logging
 import pytest
@@ -12,9 +11,8 @@ from cdm.security.approval import (
     ActionApproval,
     get_hmac_secret,
 )
-from cdm.agent.loop import AgentControlLoop, AgentStore, AgentRunState
+from cdm.agent.loop import AgentControlLoop, AgentStore
 from cdm.llm import MockLLMProvider
-from api.auth import PersistentApiKeyManager
 from api.main import app, KEY_MANAGER
 
 

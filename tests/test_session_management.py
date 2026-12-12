@@ -1,7 +1,6 @@
 """Tests for CDM-1 Session Management, Conversation Context Persistence, and Tenant Isolation."""
 
-import pytest
-from cdm.context.session_manager import SessionManager, ConversationSession
+from cdm.context.session_manager import SessionManager
 from cdm.context.context_engine import ContextEngine
 from cdm.cognitive.state import PerceptionResult
 

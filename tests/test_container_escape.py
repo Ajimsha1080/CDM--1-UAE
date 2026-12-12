@@ -1,6 +1,5 @@
 """Regression tests for Part 3: Container Escape Prevention & Hardened Docker Execution."""
 
-import os
 import subprocess
 import tempfile
 import pytest
