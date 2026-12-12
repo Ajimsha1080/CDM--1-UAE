@@ -39,6 +39,7 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.neighbors import NearestNeighbors
 from sklearn.neural_network import MLPClassifier, MLPRegressor
 
+from cdm.language import fold_text
 from cdm.workflows.packs import WorkflowPack
 
 BOOL_OUTCOMES = ("resolved", "reopened", "success")
@@ -527,7 +528,7 @@ class _Familiarity:
 def _category(value: Any) -> Optional[str]:
     if not isinstance(value, str) or not value.strip():
         return None
-    return " ".join(value.lower().split())
+    return fold_text(value) or None
 
 
 def _known(value: Any, kind: str) -> bool:

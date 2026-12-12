@@ -4,19 +4,25 @@
       "encoder": "hashed words (no encoder)",
       "parameters": 0,
       "dim": 512,
-      "ms_per_text": 0.15
+      "ms_per_text": 0.23
     },
     {
       "encoder": "sentence-transformers/all-MiniLM-L6-v2",
       "parameters": 22713216,
       "dim": 384,
-      "ms_per_text": 5.67
+      "ms_per_text": 6.33
     },
     {
       "encoder": "answerdotai/ModernBERT-base",
       "parameters": 149014272,
       "dim": 768,
-      "ms_per_text": 59.31
+      "ms_per_text": 62.84
+    },
+    {
+      "encoder": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+      "parameters": 117653760,
+      "dim": 384,
+      "ms_per_text": 11.01
     }
   ],
   "runs": [
@@ -55,7 +61,7 @@
           "encoder": "hashed words (no encoder)",
           "parameters": 0,
           "dim": 512,
-          "ms_per_text": 0.15,
+          "ms_per_text": 0.36,
           "facts": {
             "item_problem": {
               "test": {
@@ -105,7 +111,7 @@
           "encoder": "sentence-transformers/all-MiniLM-L6-v2",
           "parameters": 22713216,
           "dim": 384,
-          "ms_per_text": 6.02,
+          "ms_per_text": 9.12,
           "facts": {
             "item_problem": {
               "test": {
@@ -155,7 +161,7 @@
           "encoder": "answerdotai/ModernBERT-base",
           "parameters": 149014272,
           "dim": 768,
-          "ms_per_text": 67.36,
+          "ms_per_text": 86.6,
           "facts": {
             "item_problem": {
               "test": {
@@ -200,6 +206,56 @@
               }
             }
           }
+        },
+        {
+          "encoder": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+          "parameters": 117653760,
+          "dim": 384,
+          "ms_per_text": 12.22,
+          "facts": {
+            "item_problem": {
+              "test": {
+                "probe_accuracy": 0.795,
+                "nearest_accuracy": 0.5683
+              },
+              "contrast_test": {
+                "probe_accuracy": 0.7778,
+                "nearest_accuracy": 0.5556
+              },
+              "final_check": {
+                "probe_accuracy": 0.75,
+                "nearest_accuracy": 0.5833
+              }
+            },
+            "proof_offered": {
+              "test": {
+                "probe_accuracy": 0.705,
+                "nearest_accuracy": 0.535
+              },
+              "contrast_test": {
+                "probe_accuracy": 0.8889,
+                "nearest_accuracy": 0.5278
+              },
+              "final_check": {
+                "probe_accuracy": 0.8611,
+                "nearest_accuracy": 0.6389
+              }
+            },
+            "wants_refund": {
+              "test": {
+                "probe_accuracy": 0.7267,
+                "nearest_accuracy": 0.5633
+              },
+              "contrast_test": {
+                "probe_accuracy": 0.9167,
+                "nearest_accuracy": 0.6667
+              },
+              "final_check": {
+                "probe_accuracy": 0.8056,
+                "nearest_accuracy": 0.6667
+              }
+            }
+          }
         }
       ]
     },
@@ -230,7 +286,7 @@
           "encoder": "hashed words (no encoder)",
           "parameters": 0,
           "dim": 512,
-          "ms_per_text": 0.15,
+          "ms_per_text": 0.17,
           "facts": {
             "disputes_debt": {
               "test": {
@@ -256,7 +312,7 @@
           "encoder": "sentence-transformers/all-MiniLM-L6-v2",
           "parameters": 22713216,
           "dim": 384,
-          "ms_per_text": 5.3,
+          "ms_per_text": 4.71,
           "facts": {
             "disputes_debt": {
               "test": {
@@ -282,7 +338,7 @@
           "encoder": "answerdotai/ModernBERT-base",
           "parameters": 149014272,
           "dim": 768,
-          "ms_per_text": 55.77,
+          "ms_per_text": 50.49,
           "facts": {
             "disputes_debt": {
               "test": {
@@ -300,6 +356,32 @@
               "test": {
                 "probe_accuracy": 0.5667,
                 "nearest_accuracy": 0.6267
+              }
+            }
+          }
+        },
+        {
+          "encoder": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+          "parameters": 117653760,
+          "dim": 384,
+          "ms_per_text": 10.31,
+          "facts": {
+            "disputes_debt": {
+              "test": {
+                "probe_accuracy": 0.5667,
+                "nearest_accuracy": 0.34
+              }
+            },
+            "hardship_stated": {
+              "test": {
+                "probe_accuracy": 0.6767,
+                "nearest_accuracy": 0.5367
+              }
+            },
+            "wants_more_time": {
+              "test": {
+                "probe_accuracy": 0.81,
+                "nearest_accuracy": 0.75
               }
             }
           }
@@ -333,7 +415,7 @@
           "encoder": "hashed words (no encoder)",
           "parameters": 0,
           "dim": 512,
-          "ms_per_text": 0.14,
+          "ms_per_text": 0.17,
           "facts": {
             "asks_admin_rights": {
               "test": {
@@ -359,7 +441,7 @@
           "encoder": "sentence-transformers/all-MiniLM-L6-v2",
           "parameters": 22713216,
           "dim": 384,
-          "ms_per_text": 5.68,
+          "ms_per_text": 5.17,
           "facts": {
             "asks_admin_rights": {
               "test": {
@@ -385,7 +467,7 @@
           "encoder": "answerdotai/ModernBERT-base",
           "parameters": 149014272,
           "dim": 768,
-          "ms_per_text": 54.81,
+          "ms_per_text": 51.43,
           "facts": {
             "asks_admin_rights": {
               "test": {
@@ -403,6 +485,32 @@
               "test": {
                 "probe_accuracy": 0.82,
                 "nearest_accuracy": 0.68
+              }
+            }
+          }
+        },
+        {
+          "encoder": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+          "parameters": 117653760,
+          "dim": 384,
+          "ms_per_text": 10.5,
+          "facts": {
+            "asks_admin_rights": {
+              "test": {
+                "probe_accuracy": 0.6933,
+                "nearest_accuracy": 0.5867
+              }
+            },
+            "names_system": {
+              "test": {
+                "probe_accuracy": 0.7433,
+                "nearest_accuracy": 0.6467
+              }
+            },
+            "states_business_reason": {
+              "test": {
+                "probe_accuracy": 0.4667,
+                "nearest_accuracy": 0.3833
               }
             }
           }

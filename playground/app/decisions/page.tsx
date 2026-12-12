@@ -155,6 +155,7 @@ export default function DecisionExplorerPage() {
             </div>
             <textarea
               rows={4}
+              dir="auto"
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Operational observation text..."
@@ -168,6 +169,7 @@ export default function DecisionExplorerPage() {
             </label>
             <textarea
               rows={3}
+              dir="ltr"
               value={featuresJson}
               onChange={(e) => setFeaturesJson(e.target.value)}
               className="w-full text-xs p-3 rounded-lg luxury-input text-[#1C1917] font-mono"

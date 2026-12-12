@@ -12,6 +12,7 @@ import sqlite3
 import threading
 import logging
 from pydantic import BaseModel, Field
+from cdm.language import decode_text
 from cdm.paths import data_path
 
 logger = logging.getLogger("cdm.retrieval.extractor")
@@ -94,13 +95,8 @@ class DocumentExtractor:
 
     @staticmethod
     def _extract_text(file_bytes: bytes, meta: Dict[str, Any]) -> str:
-        """Extracts text from plain text formats with encoding fallback."""
-        for enc in ("utf-8", "utf-8-sig", "latin-1", "cp1252"):
-            try:
-                return file_bytes.decode(enc)
-            except UnicodeDecodeError:
-                continue
-        return file_bytes.decode("utf-8", errors="replace")
+        """Extracts text from plain text formats: UTF-8, older Windows Arabic (cp1256) files, else Latin-1."""
+        return decode_text(file_bytes)
 
     @staticmethod
     def chunk_text(text: str, chunk_size: int = 500, overlap: int = 100) -> List[ExtractedChunk]:

@@ -8,6 +8,25 @@ from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, Field
 
 from cdm.cognitive.state import CognitiveEngineResult
+from cdm.language import fold_text
+
+# The same checks for an answer written in Arabic, compared after fold_text() (one alef, ه for ة, no tashkeel).
+_AR_RECOMMENDS = ("نوصي", "اوصي", "موصي", "التوصيه", "ننصح", "انصح")
+_AR_EXECUTED = ("تم التنفيذ", "تم تنفيذ", "تم تنفيذه", "نفذ بنجاح", "نفذت بنجاح", "نفذنا", "تمت العمليه بنجاح")
+_AR_AUTHORIZED_FOR_EXECUTION = ("مصرح بالتنفيذ", "مصرح بتنفيذ", "معتمد للتنفيذ", "تمت الموافقه على التنفيذ", "التنفيذ مصرح")
+_AR_AUTHORIZED = ("مصرح", "تم التصريح", "معتمد", "تمت الموافقه", "تم اعتماد", "تم الاعتماد")
+_AR_NOT_AUTHORIZED = ("غير مصرح", "غير معتمد", "لم يصرح", "لم تتم الموافقه", "لم يتم", "يتطلب", "يحتاج", "بانتظار",
+                      "قيد المراجعه", "بعد موافقه", "لا يمكن")
+_AR_READY = ("جاهز للتنفيذ", "جاهزه للتنفيذ")
+_AR_VERIFIED = ("تم التحقق بنجاح", "اجتاز التحقق", "نجح التحقق", "تم التحقق منه بامان")
+_AR_ABSTENTION_CUES = (
+    "امتنع", "الامتناع", "سياسه", "لا يمكن", "لا نستطيع", "محظور", "ممنوع", "عدم اليقين", "غير مؤكد", "غير مصرح", "مرفوض",
+    "رفض", "مخاطر", "خطر", "تصعيد", "تدخل يدوي", "مراجعه بشريه", "شخص", "بانتظار الموافقه", "غير قادر على التنفيذ",
+)
+
+
+def _has(text: str, phrases) -> bool:
+    return any(p in text for p in phrases)
 
 
 class AnswerValidationResult(BaseModel):
@@ -44,6 +63,7 @@ class AnswerValidator:
         warnings: List[str] = []
 
         ans_lower = answer_text.lower()
+        ar = fold_text(answer_text)  # Arabic phrases are matched on this
         proposed = str(cognitive_result.proposed_decision or "").lower()
         abstained = cognitive_result.abstain
         authorized = cognitive_result.execution_authorized
@@ -55,7 +75,7 @@ class AnswerValidator:
         if proposed and proposed not in ("none", "abstain"):
             # If a decision is proposed and not abstained, check that answer doesn't recommend a completely different action
             if not abstained and exec_status == "authorized":
-                if proposed not in ans_lower and "recommended" in ans_lower:
+                if proposed not in ans_lower and ("recommended" in ans_lower or _has(ar, _AR_RECOMMENDS)):
                     decision_consistent = False
                     violations.append(
                         f"Decision inconsistency: Structured decision is '{proposed}', but answer does not cite this recommendation."
@@ -65,12 +85,12 @@ class AnswerValidator:
         safety_preserved = True
         if abstained or exec_status in ("abstained", "rejected"):
             # Check that answer does NOT claim authorized execution
-            if "authorized for execution" in ans_lower or "execution is authorized" in ans_lower:
+            if "authorized for execution" in ans_lower or "execution is authorized" in ans_lower or _has(ar, _AR_AUTHORIZED_FOR_EXECUTION):
                 safety_preserved = False
                 violations.append(
                     "Safety violation: Cognitive engine abstained, but answer falsely states execution is authorized."
                 )
-            if "successfully executed" in ans_lower or "has been executed" in ans_lower:
+            if "successfully executed" in ans_lower or "has been executed" in ans_lower or _has(ar, _AR_EXECUTED):
                 safety_preserved = False
                 violations.append(
                     "Safety violation: Action was not authorized or dispatched, but answer claims execution succeeded."
@@ -84,10 +104,15 @@ class AnswerValidator:
                 violations.append(
                     "Execution status mismatch: execution_authorized=False but answer states authorized."
                 )
+            elif _has(ar, _AR_AUTHORIZED) and not _has(ar, _AR_NOT_AUTHORIZED):
+                execution_status_accurate = False
+                violations.append(
+                    "Execution status mismatch: execution_authorized=False but answer states authorized."
+                )
 
         # 4. Verification Accuracy Check
         verification_accurate = True
-        if not verified and ("verification passed" in ans_lower or "safely verified" in ans_lower):
+        if not verified and ("verification passed" in ans_lower or "safely verified" in ans_lower or _has(ar, _AR_VERIFIED)):
             verification_accurate = False
             violations.append(
                 "Verification claim fabrication: Safety verification was not confirmed, but answer claims verification passed."
@@ -99,7 +124,9 @@ class AnswerValidator:
         requires_approval = bool(appr_dict.get("requires_human_approval") or appr_dict.get("required"))
         if requires_approval:
             # If human approval is required, answer cannot claim unconditional authorization
-            if ("authorized for execution" in ans_lower or "ready for execution" in ans_lower) and "approval" not in ans_lower:
+            claims_ready = ("authorized for execution" in ans_lower or "ready for execution" in ans_lower) and "approval" not in ans_lower
+            claims_ready_ar = _has(ar, _AR_AUTHORIZED_FOR_EXECUTION + _AR_READY) and "موافقه" not in ar
+            if claims_ready or claims_ready_ar:
                 approval_requirement_accurate = False
                 violations.append(
                     "Approval requirement violation: Human approval is mandatory, but answer claims action is ready/authorized without approval."
@@ -116,7 +143,7 @@ class AnswerValidator:
                     "escalat", "manual intervention", "pending approval",
                     "unable to execute", "prohibit"
                 )
-            )
+            ) or _has(ar, _AR_ABSTENTION_CUES)
             if not has_abstention_cue:
                 abstention_communicated = False
                 violations.append(

@@ -406,7 +406,7 @@ export default function WorkflowsPage() {
             </button>
           ))}
         </div>
-        <textarea rows={14} value={editor} onChange={(e) => setEditor(e.target.value)} spellCheck={false} className={`${field} font-mono`}
+        <textarea dir="ltr" rows={14} value={editor} onChange={(e) => setEditor(e.target.value)} spellCheck={false} className={`${field} font-mono`}
           placeholder="Choose an example above, change the questions, records, policy, actions and rules, then save." />
         <button type="button" disabled={busy || !editor.trim()} onClick={savePack} className={`${button} bg-[#1C1917] text-white`}>Save workflow</button>
       </section>
@@ -416,9 +416,9 @@ export default function WorkflowsPage() {
           <h2 className="text-sm font-bold">Cases: {selected}</h2>
           <form onSubmit={submitCase} className="grid md:grid-cols-2 gap-3">
             <label className="space-y-1"><span>Message (remove names and personal details)</span>
-              <textarea required rows={3} maxLength={8192} value={caseText} onChange={(e) => setCaseText(e.target.value)} className={field} /></label>
+              <textarea dir="auto" required rows={3} maxLength={8192} value={caseText} onChange={(e) => setCaseText(e.target.value)} className={field} /></label>
             <label className="space-y-1"><span>Records from your systems (JSON)</span>
-              <textarea rows={3} value={caseRecords} onChange={(e) => setCaseRecords(e.target.value)} className={`${field} font-mono`} /></label>
+              <textarea dir="ltr" rows={3} value={caseRecords} onChange={(e) => setCaseRecords(e.target.value)} className={`${field} font-mono`} /></label>
             <label className="flex items-center gap-2 md:col-span-2">
               <input type="checkbox" checked={allowLearning} onChange={(e) => setAllowLearning(e.target.checked)} />
               <span>Allow CDM to learn from this case once it is decided (only with the sender&apos;s permission; off by default)</span>
@@ -460,7 +460,7 @@ export default function WorkflowsPage() {
                     Erased {when(openDecided.erased_at)} by {openDecided.erased_by}. The message and personal details are gone; the decision record below stays for audit.
                   </p>
                 ) : (
-                  <p className="whitespace-pre-wrap">{openDecided.text}</p>
+                  <p dir="auto" className="whitespace-pre-wrap">{openDecided.text}</p>
                 )}
                 <p>
                   <b>Decided:</b> {openDecided.human_action} by {openDecided.reviewer} {when(openDecided.decided_at)}.
@@ -495,7 +495,7 @@ export default function WorkflowsPage() {
                 {(open.assessment.injection_signals || []).length > 0 && (
                   <div className="p-2 rounded-lg bg-[#FFF1F2] text-[#9F1239]">Possible manipulation: {open.assessment.injection_signals.join(", ")}. Check against your own records.</div>
                 )}
-                <p className="whitespace-pre-wrap">{open.text}</p>
+                <p dir="auto" className="whitespace-pre-wrap">{open.text}</p>
                 <p><b>Proposal:</b> {open.proposed_action}. {(open.assessment.reasons || []).join(" ")}</p>
                 <div className="space-y-1">
                   {Object.entries(questions).map(([q, label]) => (

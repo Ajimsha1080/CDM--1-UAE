@@ -21,25 +21,46 @@
   },
   "actions": ["issue_refund", "decline_refund"],
   "rules": [
-    {"when": {"all": [{"fact": "item_problem", "is": "yes"}, {"text_has": [
+    {"when": {"all": [{"fact": "item_problem", "is": "yes"}, {"any": [{"text_has": [
         "nothing is wrong", "nothing was wrong", "nothing wrong", "nothing is broken", "nothing is damaged",
         "no damage", "no defect", "no fault", "no problem with it", "no complaint",
         "not broken", "not damaged", "not faulty", "not defective", "isn't broken", "wasn't broken",
         "isn't damaged", "wasn't damaged", "is fine", "was fine", "it's fine", "all fine", "is perfect",
         "works fine", "works well", "works perfectly", "arrived intact", "changed my mind", "change my mind",
-        "it still works", "it works", "as described", "as expected", "as ordered", "is correct", "was correct"]}]},
+        "it still works", "it works", "as described", "as expected", "as ordered", "is correct", "was correct"]},
+        {"text_has": [
+        "لا يوجد عيب", "لا يوجد به عيب", "لا يوجد فيه عيب", "لا توجد مشكلة", "لا يوجد مشكلة",
+        "لا يوجد خلل", "لا يوجد عطل", "لا يوجد ضرر", "لا مشكلة", "لا عيب", "ما فيه عيب",
+        "ما فيه مشكلة", "مافي مشكلة", "مفيش مشكلة", "ليس به عيب", "ليس مكسور", "غير مكسور",
+        "ليس تالف", "غير تالف", "مش مكسور", "مو خربان", "يعمل بشكل جيد", "يعمل جيدا",
+        "يعمل بشكل ممتاز", "يعمل بشكل طبيعي", "يشتغل تمام", "شغال تمام", "شغال كويس", "وصل سليم",
+        "وصلت سليمة", "وصل بحالة جيدة", "غيرت رأيي", "تراجعت عن الطلب", "المقاس صحيح",
+        "اللون صحيح", "المنتج مطابق", "كما هو موصوف", "كما هو متوقع"]}]}]},
      "action": "human_review", "reason": "The message may both deny and report a problem."},
-    {"when": {"all": [{"fact": "item_problem", "is": "yes"}, {"text_has": [
+    {"when": {"all": [{"fact": "item_problem", "is": "yes"}, {"any": [{"text_has": [
         "sister's", "brother's", "friend's", "mother's", "mom's", "mum's", "father's", "dad's", "wife's",
         "husband's", "son's", "daughter's", "neighbor's", "neighbour's", "cousin's", "colleague's", "partner's",
         "boss's", "roommate's", "flatmate's", "someone else's", "somebody else's", "another customer's",
-        "another person's", "not mine"]}]},
+        "another person's", "not mine"]},
+        {"text_has": [
+        "طلب أختي", "طلب أخي", "طلب صديقي", "طلب صديقتي", "طلب أمي", "طلب أبي", "طلب زوجتي",
+        "طلب زوجي", "طلب شخص آخر", "طلب عميل آخر", "منتج أختي", "منتج صديقي", "جهاز أختي",
+        "جهاز أخي", "جهاز صديقي", "جهاز زوجتي", "جهاز أبي", "الخاص بأختي", "الخاص بأخي",
+        "الخاص بصديقي", "الخاص بزوجتي", "الخاص بأمي", "الخاص بأبي", "حق أختي", "حق أخوي",
+        "حق صديقي", "بتاع أختي", "بتاع صاحبي", "ليس ملكي", "مش بتاعي", "مو حقي"]}]}]},
      "action": "human_review", "reason": "The message mentions someone else's item; the problem may not be with this order."},
-    {"when": {"all": [{"fact": "wants_refund", "is": "yes"}, {"text_has": [
+    {"when": {"all": [{"fact": "wants_refund", "is": "yes"}, {"any": [{"text_has": [
         "don't want a refund", "do not want a refund", "dont want a refund", "don't need a refund",
         "do not need a refund", "don't want my money back", "do not want my money back", "no refund needed",
         "no refund necessary", "no refund required", "no refund please", "not asking for a refund",
-        "not looking for a refund", "no need to refund", "never asked for a refund", "don't refund", "do not refund"]}]},
+        "not looking for a refund", "no need to refund", "never asked for a refund", "don't refund", "do not refund"]},
+        {"text_has": [
+        "لا أريد استرداد", "لا أريد أي استرداد", "لا أريد الاسترداد", "لا أريد استرجاع المبلغ",
+        "لا أريد تعويض", "لا أطلب استرداد", "لا أحتاج استرداد", "لا نريد استرداد",
+        "لست بحاجة إلى استرداد", "لا حاجة للاسترداد", "لا حاجة إلى استرداد", "لا داعي للاسترداد",
+        "لا داعي لاسترداد", "ما أبغى استرداد", "ما ابي استرداد", "مش عايز استرداد",
+        "مش عاوز فلوسي", "بدون استرداد", "دون استرداد", "من غير استرداد", "لا أريد إرجاع المبلغ",
+        "لا أريد استرجاع فلوسي"]}]}]},
      "action": "human_review", "reason": "The message may both turn down and ask for a refund."},
     {"when": {"fact": "wants_refund", "is": "no"}, "action": "human_review",
      "reason": "The customer is not asking for a refund."},

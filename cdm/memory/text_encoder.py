@@ -2,7 +2,8 @@
 
 Off unless CDM_TEXT_ENCODER names a Hugging Face encoder (a model id such as answerdotai/ModernBERT-base, or a local
 folder). It is loaded once, from local files only unless CDM_TEXT_ENCODER_DOWNLOAD=1, so a server never downloads a
-model it was not told to. When it loads, it serves:
+model it was not told to. CDM_TEXT_ENCODER_REVISION pins a model id to one exact commit, as the Docker image pins
+its encoder: without it, a download takes whatever version the model's main branch has that day. When it loads, it serves:
 - memory search in the cognitive engine,
 - meaning-based matching of past workflow cases (CDM_SEMANTIC_PRECEDENTS=1),
 - meaning-based document search (CDM_SEMANTIC_DOC_SEARCH=1),
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 ENV_MODEL = "CDM_TEXT_ENCODER"
 ENV_DOWNLOAD = "CDM_TEXT_ENCODER_DOWNLOAD"
+ENV_REVISION = "CDM_TEXT_ENCODER_REVISION"
 
 _lock = threading.Lock()
 _loaded: Dict[str, Tuple[Any, Any]] = {}
@@ -31,10 +33,19 @@ def configured_model() -> Optional[str]:
     return model or None
 
 
+def configured_revision() -> Optional[str]:
+    revision = os.environ.get(ENV_REVISION, "").strip()
+    return revision or None
+
+
 def encoder_name(model: Optional[str] = None) -> Optional[str]:
-    """The name a network records, so it is never scored with a different encoder than the one it learned from."""
+    """The name a network records, so it is never scored with a different encoder than the one it learned from.
+    A pinned revision is part of it: a network trained on one version is not scored with another."""
     model = model or configured_model()
-    return f"text-encoder:{model}" if model else None
+    if not model:
+        return None
+    revision = configured_revision()
+    return f"text-encoder:{model}@{revision}" if revision else f"text-encoder:{model}"
 
 
 def load_text_encoder() -> Optional[Tuple[Any, Any]]:
@@ -51,8 +62,9 @@ def load_text_encoder() -> Optional[Tuple[Any, Any]]:
         try:
             from transformers import AutoModel, AutoTokenizer
 
-            tokenizer = AutoTokenizer.from_pretrained(model, local_files_only=local_only)
-            encoder = AutoModel.from_pretrained(model, local_files_only=local_only)
+            revision = configured_revision()
+            tokenizer = AutoTokenizer.from_pretrained(model, revision=revision, local_files_only=local_only)
+            encoder = AutoModel.from_pretrained(model, revision=revision, local_files_only=local_only)
             encoder.eval()
         except Exception as e:  # a missing model must not stop the server: it keeps using hashed words
             _errors[model] = f"{type(e).__name__}: {str(e)[:300]}"
@@ -69,5 +81,6 @@ def status() -> Dict[str, Any]:
     if model in _loaded:
         encoder = _loaded[model][0]
         params = sum(p.numel() for p in encoder.parameters()) if hasattr(encoder, "parameters") else None
-        return {"text_encoder": model, "mode": "meaning", "parameters": params, "name": encoder_name(model)}
+        return {"text_encoder": model, "revision": configured_revision(), "mode": "meaning", "parameters": params,
+                "name": encoder_name(model)}
     return {"text_encoder": model, "mode": "hashed_words", "error": _errors.get(model, "not loaded yet")}

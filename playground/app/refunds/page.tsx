@@ -173,7 +173,7 @@ export default function RefundReviewPage() {
         <form onSubmit={submitCase} className="luxury-card p-4 rounded-xl space-y-3 text-xs">
           <label className="block space-y-1">
             <span>Customer message (remove names and personal details)</span>
-            <textarea required maxLength={8192} rows={3} value={text} onChange={(e) => setText(e.target.value)} className={field} />
+            <textarea dir="auto" required maxLength={8192} rows={3} value={text} onChange={(e) => setText(e.target.value)} className={field} />
           </label>
           <div className="grid md:grid-cols-3 gap-3">
             <label className="space-y-1"><span>Amount</span>
@@ -236,7 +236,7 @@ export default function RefundReviewPage() {
                   </div>
                 </div>
               )}
-              <p className="text-sm whitespace-pre-wrap">{selected.text}</p>
+              <p dir="auto" className="text-sm whitespace-pre-wrap">{selected.text}</p>
               <div>
                 <span className="text-[#78716C]">Proposal: </span>
                 <strong>{ACTION_LABELS[selected.proposed_action] || selected.proposed_action}</strong>
@@ -252,7 +252,7 @@ export default function RefundReviewPage() {
                         <strong>{f.answer}</strong>{" "}
                         <span className="text-[10px] text-[#78716C]">({SOURCE_LABELS[f.source] || f.source})</span>
                       </div>
-                      {f.evidence && <div className="italic">“{f.evidence}”</div>}
+                      {f.evidence && <div dir="auto" className="italic">“{f.evidence}”</div>}
                       {selected.status === "pending" ? (
                         <div className="flex gap-1 pt-1" role="group" aria-label={`Your answer: ${FACT_LABELS[name] || name}`}>
                           {ANSWERS.map((a) => (

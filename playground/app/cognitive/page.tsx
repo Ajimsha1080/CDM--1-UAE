@@ -244,6 +244,7 @@ function CognitivePlaygroundContent() {
             </div>
             <textarea
               rows={4}
+              dir="auto"
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Describe the operational scenario, agent prompt, or incident..."
@@ -262,6 +263,7 @@ function CognitivePlaygroundContent() {
             </div>
             <textarea
               rows={3}
+              dir="ltr"
               value={featuresJson}
               onChange={(e) => setFeaturesJson(e.target.value)}
               placeholder='{"urgency_level": 2, "amount_usd": 50000}'

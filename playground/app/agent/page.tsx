@@ -523,6 +523,7 @@ function AgentRunsContent() {
               </label>
               <textarea
                 rows={2}
+                dir="auto"
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
                 required
@@ -536,6 +537,7 @@ function AgentRunsContent() {
               </label>
               <textarea
                 rows={3}
+                dir="auto"
                 value={taskDescription}
                 onChange={(e) => setTaskDescription(e.target.value)}
                 className="w-full text-xs p-2.5 luxury-input"

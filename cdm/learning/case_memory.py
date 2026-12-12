@@ -5,6 +5,7 @@ it sends a proposal to a person, and never turns anything into a refund.
 import os
 from typing import Any, Callable, Dict, List, Optional
 
+from cdm.language import fold_text
 from cdm.learning.human_decisions import HumanDecisionStore
 from cdm.workflows.refund import RefundAction, RefundAssessment
 
@@ -60,7 +61,7 @@ def find_precedents(
     from sklearn.feature_extraction.text import TfidfVectorizer
 
     try:
-        matrix = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True).fit_transform([c.text for c in cases] + [text])
+        matrix = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, preprocessor=fold_text).fit_transform([c.text for c in cases] + [text])
     except ValueError:  # nothing but stop characters
         return []
     scores = (matrix[:-1] @ matrix[-1].T).toarray().ravel()

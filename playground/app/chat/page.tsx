@@ -405,7 +405,7 @@ function CognitiveQAPageContent() {
                     <span>{turn.timestamp}</span>
                   </div>
                   <div className="p-4 rounded-2xl bg-[#1C1917] text-white text-xs leading-relaxed shadow-sm space-y-2">
-                    <p className="font-sans whitespace-pre-wrap">{turn.question}</p>
+                    <p dir="auto" className="font-sans whitespace-pre-wrap">{turn.question}</p>
 
                     {/* Context Pill summary if provided */}
                     {turn.context && (
@@ -752,6 +752,7 @@ function CognitiveQAPageContent() {
                 <div className="flex gap-1.5">
                   <input
                     type="text"
+                    dir="auto"
                     value={newCandidate}
                     onChange={(e) => setNewCandidate(e.target.value)}
                     onKeyDown={(e) => {
@@ -796,6 +797,7 @@ function CognitiveQAPageContent() {
                 <div className="flex gap-1.5">
                   <input
                     type="text"
+                    dir="auto"
                     value={newProhibited}
                     onChange={(e) => setNewProhibited(e.target.value)}
                     onKeyDown={(e) => {
@@ -839,6 +841,7 @@ function CognitiveQAPageContent() {
                 <div className="flex gap-1.5">
                   <input
                     type="text"
+                    dir="auto"
                     value={newGoal}
                     onChange={(e) => setNewGoal(e.target.value)}
                     onKeyDown={(e) => {
@@ -874,6 +877,7 @@ function CognitiveQAPageContent() {
                 <div className="flex gap-1.5">
                   <input
                     type="text"
+                    dir="auto"
                     value={newConstraint}
                     onChange={(e) => setNewConstraint(e.target.value)}
                     onKeyDown={(e) => {
@@ -915,6 +919,7 @@ function CognitiveQAPageContent() {
           <div className="relative flex-1">
             <input
               type="text"
+              dir="auto"
               value={inputQuestion}
               onChange={(e) => setInputQuestion(e.target.value)}
               placeholder="Ask a cognitive question, request a decision, or present an operational dilemma..."

@@ -9,6 +9,8 @@ import hashlib
 import logging
 import torch
 
+from cdm.language import fold_text
+
 logger = logging.getLogger("cdm.memory.embedder")
 
 
@@ -139,7 +141,7 @@ class SemanticMemoryEmbedder:
         vec[5] = domain_hash
 
         # Dimensions 6..15: Word n-gram feature hashing over text
-        words = text.lower().split()
+        words = fold_text(text).split()
         for idx, w in enumerate(words):
             slot = 6 + (int(hashlib.md5(w.encode()).hexdigest(), 16) % (self.dim - 6))
             vec[slot] += 1.0 / (idx + 1.0)

@@ -34,6 +34,7 @@ from cdm.memory.working_memory import WorkingMemory
 from cdm.memory.embedder import SemanticMemoryEmbedder
 from cdm.world_model.world_model import WorldModel
 from cdm.memory.text_encoder import load_text_encoder
+from cdm.language import fold_text
 from cdm.world_model.state_store import WorldStateStore
 from cdm.reasoning.reasoning_engine import ReasoningEngine
 from cdm.planning.planning_engine import PlanningEngine
@@ -991,6 +992,7 @@ class CognitiveEngine:
                 or "telemetry" in text.lower()
                 or "sla" in text.lower()
                 or "policy" in text.lower()
+                or any(cue in fold_text(text) for cue in ("خارجي", "اخر حاله", "الحاله الحاليه", "الوقت الفعلي", "سياسه"))
             )
             if need_external:
                 try:

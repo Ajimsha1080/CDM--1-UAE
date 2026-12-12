@@ -4,6 +4,7 @@ from actual pipeline outputs, neural inferences, world states, and safety verifi
 """
 
 from typing import Dict, List, Optional, Any, Tuple
+import re
 import time
 import logging
 from pydantic import BaseModel, Field
@@ -17,6 +18,7 @@ from cdm.cognitive.state import (
     Plan,
     CognitiveEngineResult,
 )
+from cdm.language import fold_text, has_arabic
 from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
 from cdm.synthesis.citation_manager import CitationManager
 from cdm.synthesis.router import IntentTaskRouter
@@ -117,6 +119,30 @@ class ExternalInformationRetriever:
         return True, [], None
 
 
+# Arabic cues per question type, on fold_text() of the question, in the same order as the English checks.
+_AR_QUESTION_TYPES = [
+    ("follow_up", ("لماذا اخترت", "لماذا اخترتم", "ماذا لو", "قارنه مع", "عدل الخطه", "السابق", "سابقا", "قبل قليل")),
+    ("comparison", ("قارن", "مقارنه", "الفرق بين", "ايهما افضل", "مقابل")),
+    ("risk_assessment", ("مخاطر", "المخاطر", "خطر", "الخطر", "خطوره", "الاثر المالي", "هل من الامن", "امن ان")),
+    ("planning", ("خطوات", "خطه", "سير العمل", "كيف ننفذ", "المتطلبات")),
+    ("external_info", ("خارجي", "اخر حاله", "الحاله الحاليه", "مباشر", "الوقت الفعلي")),
+    ("factual", ("ما هو", "ما هي", "ما هم", "اين", "من هو", "من هي", "عرف", "تعريف")),
+    ("explanatory", ("لماذا", "ليش", "كيف يعمل", "كيف تعمل", "اشرح", "وضح", "ما سبب")),
+    ("problem_solving", ("كيف احل", "كيف نحل", "كيف اصلح", "كيف نصلح", "العميل يبلغ", "خطا", "الخطا", "مشكله", "المشكله",
+                         "عطل", "العطل")),
+    ("decision", ("هل يجب", "هل ينبغي", "اختر بين", "اختيار", "اي خيار", "بماذا تنصح", "ماذا تنصح")),
+]
+
+
+def _arabic_question_type(q: str, context: Optional[ContextFrame]) -> Optional[str]:
+    for kind, cues in _AR_QUESTION_TYPES:
+        if any(re.search(r"(?<!\w)" + re.escape(cue) + r"(?!\w)", q) for cue in cues):
+            if kind == "explanatory" and context and context.turn_index > 1 and len(q.split()) <= 8:
+                return "follow_up"
+            return kind
+    return None
+
+
 class AnswerSynthesizer:
     """Cognitive Answer Synthesis Engine for CDM-1.
     Translates five-stage cognitive pipeline outputs into human-understandable,
@@ -150,6 +176,11 @@ class AnswerSynthesizer:
     ) -> str:
         """Classifies incoming query into one of the nine supported question categories."""
         q = question.strip().lower()
+
+        if has_arabic(question):
+            kind = _arabic_question_type(fold_text(question), context)
+            if kind is not None:
+                return kind
 
         # Check for follow-up questions
         follow_up_cues = ["why did you", "why choose", "what if", "compare it with", "revise the plan", "previous", "earlier"]

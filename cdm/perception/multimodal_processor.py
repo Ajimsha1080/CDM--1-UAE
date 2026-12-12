@@ -9,6 +9,8 @@ import json
 import time
 from pydantic import BaseModel, Field
 
+from cdm.language import decode_text
+
 
 class ExtractedModalityContent(BaseModel):
     """Information extracted from a single modality source."""
@@ -66,10 +68,7 @@ class MultimodalProcessor:
         try:
             if isinstance(document_content, bytes):
                 # Attempt decoding text
-                try:
-                    text_str = document_content.decode("utf-8")
-                except UnicodeDecodeError:
-                    text_str = document_content.decode("latin-1", errors="replace")
+                text_str = decode_text(document_content)
             else:
                 text_str = str(document_content)
 

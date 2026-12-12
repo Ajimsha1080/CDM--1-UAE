@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from cdm.learning.autonomy import autonomy
 from cdm.learning.case_memory import find_precedents, forget_case, semantic_precedents_enabled
 from cdm.learning.general_scorer import (
-    HASHED_ENCODER, TEXT_ENCODER, AutoRetrainer, NotEnoughData, ScorerStore, hashed_words, shadow_stats, train,
+    TEXT_ENCODER, AutoRetrainer, NotEnoughData, ScorerStore, hashed_encoders, pick_encoder, shadow_stats, train,
 )
 from cdm.learning.human_decisions import AlreadyDecided, HumanCase, HumanDecisionStore
 from cdm.learning.outcomes import expected_outcomes
@@ -179,7 +179,7 @@ def build_workflow_router(
         return world_models.get(store, tenant_id, name, version, pack, embed, get_embedder_name() if embed else None)
 
     def encoders() -> Dict[str, Callable[[str], List[float]]]:
-        found: Dict[str, Callable[[str], List[float]]] = {HASHED_ENCODER: hashed_words}
+        found: Dict[str, Callable[[str], List[float]]] = dict(hashed_encoders())
         embed = get_embedder()
         if embed is not None:
             found[get_embedder_name() or TEXT_ENCODER] = lambda text: list(embed(text))
@@ -555,7 +555,7 @@ def build_workflow_router(
         cases = store.trainable(tenant_id, workflow=name)
         found = encoders()
         # The loaded text encoder when there is one, else hashed words
-        encoder_name = next((n for n in found if n != HASHED_ENCODER), HASHED_ENCODER)
+        encoder_name = pick_encoder(found)
         try:
             scorer, evaluation = train(cases, found[encoder_name], encoder_name)
         except NotEnoughData as e:

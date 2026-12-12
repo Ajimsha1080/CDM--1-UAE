@@ -55,12 +55,14 @@ def facts_of(rows: List[dict]) -> List[str]:
 
 
 def transformer_encoder(model: str) -> Callable[[List[str]], np.ndarray]:
-    """Mean-pooled, L2-normalised vectors, as cdm/memory/embedder.py computes them (max 256 tokens)."""
+    """Mean-pooled, L2-normalised vectors, as cdm/memory/embedder.py computes them (max 256 tokens).
+    model@revision loads one exact version, as CDM_TEXT_ENCODER_REVISION does."""
     import torch
     from transformers import AutoModel, AutoTokenizer
 
-    tok = AutoTokenizer.from_pretrained(model, local_files_only=True)
-    enc = AutoModel.from_pretrained(model, local_files_only=True).eval()
+    model, _, revision = model.partition("@")
+    tok = AutoTokenizer.from_pretrained(model, revision=revision or None, local_files_only=True)
+    enc = AutoModel.from_pretrained(model, revision=revision or None, local_files_only=True).eval()
 
     def encode(texts: List[str]) -> np.ndarray:
         out = []
@@ -159,7 +161,9 @@ def report_md(runs: List[dict], encoders: List[dict], synthetic: bool) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--models", nargs="*", default=["sentence-transformers/all-MiniLM-L6-v2", "answerdotai/ModernBERT-base"])
+    parser.add_argument("--models", nargs="*", help="Hugging Face ids or local folders; id@revision for one exact version",
+                        default=["sentence-transformers/all-MiniLM-L6-v2", "answerdotai/ModernBERT-base",
+                                 "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42"])
     parser.add_argument("--domains", nargs="*", default=list(DOMAINS), help="Built-in AI-made domains to run")
     parser.add_argument("--train", default=None, help="Your own labelled training messages (JSONL); replaces --domains")
     parser.add_argument("--test", nargs="*", default=[], help="Your own held-out labelled messages (JSONL files)")

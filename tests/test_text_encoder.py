@@ -27,6 +27,7 @@ def fresh(monkeypatch):
     monkeypatch.setattr(text_encoder, "_errors", {})
     monkeypatch.delenv(text_encoder.ENV_MODEL, raising=False)
     monkeypatch.delenv(text_encoder.ENV_DOWNLOAD, raising=False)
+    monkeypatch.delenv(text_encoder.ENV_REVISION, raising=False)
 
 
 def test_off_unless_a_model_is_named():
@@ -41,6 +42,29 @@ def test_a_model_that_cannot_load_is_reported_and_hashed_words_stay(monkeypatch,
     status = text_encoder.status()
     assert status["mode"] == "hashed_words" and status["error"]
     assert text_encoder.load_text_encoder() is None  # not retried on every call
+
+
+def test_a_pinned_revision_is_loaded_and_named(monkeypatch):
+    import transformers
+
+    asked = []
+
+    def from_pretrained(kind):
+        def load(model, revision=None, local_files_only=True):
+            asked.append((kind, model, revision, local_files_only))
+            return _Encoder() if kind == "model" else _Tokenizer()
+        return load
+
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", from_pretrained("tokenizer"))
+    monkeypatch.setattr(transformers.AutoModel, "from_pretrained", from_pretrained("model"))
+    monkeypatch.setenv(text_encoder.ENV_MODEL, "org/encoder")
+    assert text_encoder.encoder_name() == "text-encoder:org/encoder"
+    monkeypatch.setenv(text_encoder.ENV_REVISION, "abc123")
+    assert text_encoder.load_text_encoder() is not None
+    assert asked == [("tokenizer", "org/encoder", "abc123", True), ("model", "org/encoder", "abc123", True)]
+    # A network trained on another version is never scored with this one
+    assert text_encoder.encoder_name() == "text-encoder:org/encoder@abc123"
+    assert text_encoder.status()["revision"] == "abc123"
 
 
 class _Tokenizer:

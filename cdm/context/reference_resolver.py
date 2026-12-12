@@ -7,6 +7,14 @@ recorded in prior turns of a tenant-isolated session.
 from typing import Dict, List, Optional, Any
 import re
 from cdm.cognitive.state import ContextFrame
+from cdm.language import fold_text
+
+# Arabic references to an earlier answer or decision, matched on fold_text() of the message.
+_AR_PRONOUN_CUES = re.compile(
+    r"(?<!\w)(?:هذا الخيار|ذلك الخيار|هذا الاجراء|ذلك الاجراء|الخيار المختار|الاجراء المختار|لماذا اخترته|لماذا اخترتها"
+    r"|لماذا اخترت ذلك|قارنه|قارنها|ماذا لو فعلناه|ماذا لو نفذناه)(?!\w)"
+)
+_AR_DECISION_CUES = re.compile(r"(?<!\w)(?:القرار|التوصيه|الاختيار|القرار السابق|قرارك|توصيتك)(?!\w)")
 
 
 class ResolvedReference:
@@ -50,8 +58,9 @@ class ReferenceResolver:
             return resolutions
 
         text_lower = current_text.lower()
-        has_pronoun = any(re.search(pat, text_lower) for pat in self.PRONOUN_CUES)
-        has_decision_ref = any(re.search(pat, text_lower) for pat in self.DECISION_CUES)
+        folded = fold_text(current_text)
+        has_pronoun = any(re.search(pat, text_lower) for pat in self.PRONOUN_CUES) or bool(_AR_PRONOUN_CUES.search(folded))
+        has_decision_ref = any(re.search(pat, text_lower) for pat in self.DECISION_CUES) or bool(_AR_DECISION_CUES.search(folded))
 
         if not (has_pronoun or has_decision_ref):
             return resolutions

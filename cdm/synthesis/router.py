@@ -9,6 +9,24 @@ from typing import Dict, List, Optional, Any, Set
 import re
 from pydantic import BaseModel, Field
 
+from cdm.language import fold_text, has_arabic
+
+# Arabic cues per intent, matched on fold_text() of the question (one alef, ه for ة, ي for ى, no tashkeel, ؟ as ?).
+# Checked in the same order as the English ones.
+_AR_INTENTS = [
+    ("execution", r"^(?:نفذ|قم بتنفيذ|شغل|طبق|ابدا التنفيذ|افعلها)(?!\w)|(?:نفذ|طبق) (?:الاجراء|الامر|الان)|افعلها الان"),
+    ("comparison", r"قارن|مقارنه|الفرق بين|ايهما افضل|(?<!\w)مقابل(?!\w)"),
+    ("prediction", r"توقع|تنبا|تقدير|ماذا سيحدث|(?:ال)?مستقبل|كم سيستغرق"),
+    ("planning", r"خطه|خطوات|سير العمل|كيف ننفذ|المتطلبات|(?<!\w)(?:ال)?اجراءات(?!\w)"),
+    ("explanation", r"^(?:لماذا|ليش|ليه|اشرح|وضح|ما سبب)(?!\w)|لماذا اخترت|(?<!\w)(?:ال)?سبب(?!\w)|برر"),
+    ("decision", r"هل يجب|هل ينبغي|اختر بين|(?<!\w)(?:ال)?اختيار(?!\w)|(?:ماذا|بماذا) تنصح|توصي|اي اجراء|(?<!\w)قرر|(?<!\w)(?:ال)?قرار(?!\w)"),
+    ("question", r"^(?:ما|ماذا|من|متي|اين|اي|هل|كم|كيف)(?!\w)|معلومات|(?:ال)?سياسه|تعريف|حاله|\?$"),
+]
+_AR_INTENTS = [(name, re.compile(p)) for name, p in _AR_INTENTS]
+_AR_REFUND = re.compile(r"استرداد|استرجاع|تعويض|ارجاع (?:ال)?(?:مبلغ|مال|فلوس)")
+_AR_INFRA = re.compile(r"قاعده (?:ال)?بيانات|(?:ال)?خادم|(?:ال)?سيرفر|(?:ال)?كلستر|(?:ال)?عنقود")
+_MONEY = re.compile(r"\$[0-9]+|[0-9]+(?:[.,][0-9]+)?\s*(?:دولار|ريال|درهم|دينار|جنيه|usd|sar|aed)")
+
 
 class CognitiveRoutePlan(BaseModel):
     """Execution plan identifying which cognitive components are needed for a task."""
@@ -76,6 +94,17 @@ class IntentTaskRouter:
         """Classifies text into one of the 7 primary intent tasks or clarification."""
         q = text.strip().lower()
 
+        if has_arabic(text):
+            folded = fold_text(text)
+            hits = {name for name, pattern in _AR_INTENTS if pattern.search(folded)}
+            if "execution" in hits and folded.startswith("كيف"):
+                hits.discard("execution")
+            for name, _ in _AR_INTENTS:
+                if name in hits:
+                    if name == "question" and candidates and len(candidates) > 1:
+                        return "decision"
+                    return name
+
         # Check for execution requests
         if any(re.search(p, q) for p in self.execution_patterns) and not q.startswith("how"):
             return "execution"
@@ -118,17 +147,18 @@ class IntentTaskRouter:
         """Identifies missing essential parameters needed to safely process the intent."""
         missing = []
         q = text.strip().lower()
+        folded = fold_text(text)
         feats = structured_features or {}
 
         # If execution or decision task involves sensitive financial/account action
         if intent in ("execution", "decision"):
-            if "refund" in q or "compensat" in q:
-                if "monetary_value_usd" not in feats and not re.search(r"\$[0-9]+", text):
+            if "refund" in q or "compensat" in q or _AR_REFUND.search(folded):
+                if "monetary_value_usd" not in feats and not _MONEY.search(folded):
                     missing.append("monetary_value_usd")
                 if "account_id" not in feats and not re.search(r"\b(ACC|USR|CUST)-[0-9]+", text):
                     missing.append("account_id")
 
-            if "database" in q or "cluster" in q or "server" in q:
+            if "database" in q or "cluster" in q or "server" in q or _AR_INFRA.search(folded):
                 if "target_host" not in feats and not re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", text):
                     missing.append("target_host_or_cluster_id")
 

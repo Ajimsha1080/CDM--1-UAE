@@ -26,9 +26,15 @@ from safetensors.torch import load as load_tensors
 from safetensors.torch import save as save_tensors
 from torch import nn
 
+from cdm.language import words
+
 TextEncoder = Callable[[str], List[float]]
 
-HASHED_ENCODER = "hashed-words-v1"
+# v2 reads words of any script (Arabic included) after folding spelling variants; v1 read only a-z and 0-9, so an
+# Arabic message gave it nothing. v1 is kept only to score networks trained with it until they are retrained.
+HASHED_ENCODER = "hashed-words-v2"
+LEGACY_HASHED_ENCODER = "hashed-words-v1"
+HASHED_ENCODERS = (HASHED_ENCODER, LEGACY_HASHED_ENCODER)
 TEXT_ENCODER = "text-encoder"
 HASHED_DIM = 512
 HIDDEN = 64
@@ -49,18 +55,35 @@ class NotEnoughData(ValueError):
 
 # --- Turning a case into vectors ---------------------------------------------------------------------------------
 
-_WORD = re.compile(r"[a-z0-9]+")
+_WORD_V1 = re.compile(r"[a-z0-9]+")
 
 
-def hashed_words(text: str, dim: int = HASHED_DIM) -> List[float]:
-    """Words and word pairs hashed into a fixed-size unit vector. Used when no trained text encoder is loaded."""
-    words = _WORD.findall(text.lower().replace("_", " "))
+def _hash_words(tokens: List[str], dim: int) -> List[float]:
     vec = [0.0] * dim
-    for token in words + [f"{a} {b}" for a, b in zip(words, words[1:])]:
+    for token in tokens + [f"{a} {b}" for a, b in zip(tokens, tokens[1:])]:
         h = int.from_bytes(hashlib.blake2b(token.encode(), digest_size=8).digest(), "big")
         vec[h % dim] += 1.0 if (h >> 63) & 1 else -1.0
     norm = math.sqrt(sum(v * v for v in vec))
     return [v / norm for v in vec] if norm else vec
+
+
+def hashed_words(text: str, dim: int = HASHED_DIM) -> List[float]:
+    """Words and word pairs, in any script, hashed into a fixed-size unit vector. Used when no text encoder is loaded."""
+    return _hash_words(words(text.replace("_", " ")), dim)
+
+
+def hashed_words_v1(text: str, dim: int = HASHED_DIM) -> List[float]:
+    """The first version, which read only a-z and 0-9. Kept to score networks trained with it."""
+    return _hash_words(_WORD_V1.findall(text.lower().replace("_", " ")), dim)
+
+
+def hashed_encoders() -> Dict[str, TextEncoder]:
+    return {HASHED_ENCODER: hashed_words, LEGACY_HASHED_ENCODER: hashed_words_v1}
+
+
+def pick_encoder(encoders: Dict[str, Any]) -> str:
+    """The loaded text encoder when there is one, else the current hashed words. Never the legacy reader."""
+    return next((n for n in encoders if n not in HASHED_ENCODERS), HASHED_ENCODER)
 
 
 def facts_text(assessment: Dict[str, Any], records: Dict[str, Any]) -> str:
@@ -486,7 +509,7 @@ class AutoRetrainer:
         if latest is None:
             return None
         cases = list(load_cases())
-        encoder_name = next((n for n in encoders if n != HASHED_ENCODER), HASHED_ENCODER)
+        encoder_name = pick_encoder(encoders)
         why = self.reason(latest, len(_usable(cases)), encoder_name, self._last_try(tenant_id, workflow, latest["version"]))
         if why is None:
             return None
@@ -515,7 +538,7 @@ class AutoRetrainer:
         removed = self.scorers.remove_weights(tenant_id, workflow, "A case it learned from was erased.")
         out: Dict[str, Any] = {"network_versions_wiped": removed, "retraining": False}
         if in_use is not None:
-            encoder_name = next((n for n in encoders if n != HASHED_ENCODER), HASHED_ENCODER)
+            encoder_name = pick_encoder(encoders)
             with self._lock:
                 running = self._running.get(key)
             if running is not None:  # it learned from the erased case too: its result will be dropped

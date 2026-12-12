@@ -69,24 +69,41 @@ trains its own small network from its decided cases (`POST /v1/workflows/{name}/
 
 ### A text encoder, to match text by meaning
 
-**The Docker image includes one and turns it on:** `sentence-transformers/all-MiniLM-L6-v2`, pinned to revision
-`1110a243` and checked against its file hashes when the image is built. To build without it, pass
-`--build-arg TEXT_ENCODER=`; to turn it off in a running container, set `CDM_TEXT_ENCODER=` (empty).
+**The Docker image includes one and turns it on:** `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`,
+pinned to revision `e8f8c211` and checked against its file hashes when the image is built. It reads Arabic, English
+and about 50 other languages, and matches an Arabic message to an English one with the same meaning. To build without
+it, pass `--build-arg TEXT_ENCODER=`; to turn it off in a running container, set `CDM_TEXT_ENCODER=` (empty). The
+`Dockerfile` also lists the build arguments for the English-only `sentence-transformers/all-MiniLM-L6-v2` (22.7M
+parameters against 118M, about twice as fast per text), the image's encoder before Arabic support.
 
 Outside Docker it is off unless you name one; CDM then compares texts by their words (hashed words). To compare them
-by meaning, name a Hugging Face encoder:
+by meaning, name a Hugging Face encoder, and pin it to one exact version with `CDM_TEXT_ENCODER_REVISION` (a commit
+id from the model's Hugging Face page), as the Docker image does. Without the pin, a download takes whatever the
+model's main branch has that day. The revision becomes part of the name a network records, so a network trained on
+one version is never scored with another.
 
 ```bash
-export CDM_TEXT_ENCODER=sentence-transformers/all-MiniLM-L6-v2   # 22.7M parameters, about 10 ms per text on CPU
-export CDM_TEXT_ENCODER_DOWNLOAD=1                               # once, to fetch it; otherwise local files only
+export CDM_TEXT_ENCODER=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+export CDM_TEXT_ENCODER_REVISION=e8f8c211226b894fcb81acc59f3b34ba3efd5f42   # the version the Docker image uses
+export CDM_TEXT_ENCODER_DOWNLOAD=1                                          # once, to fetch it; otherwise local files only
 ```
 
 It is then used for memory search, by the per-workflow networks trained after it loads, and, if you also set them,
 for `CDM_SEMANTIC_PRECEDENTS=1` (past cases) and `CDM_SEMANTIC_DOC_SEARCH=1` (documents). `GET /v1/diagnostics`
 shows `model.text_encoder`: the model, or why it did not load (the server then keeps using hashed words).
 
-Which encoder is best depends on the domain. On AI-made messages of three domains ([TEXT_ENCODERS.md](TEXT_ENCODERS.md)),
-MiniLM did best on loan messages and ModernBERT-base (149M, ten times slower) on access requests, with refunds a tie.
+A network records the encoder it was trained with, so after you change encoder, each workflow's network is retrained
+(in the background, once an approver has trained it).
+
+Which encoder is best depends on the domain and the language. On AI-made English messages of three domains
+([TEXT_ENCODERS.md](TEXT_ENCODERS.md)) the multilingual encoder and MiniLM came out level overall, each ahead in some
+domains, and ModernBERT-base (149M, about ten times slower than MiniLM) led on access requests. On Arabic, only the
+multilingual encoder reads meaning well:
+
+```bash
+python scripts/measure_arabic_encoders.py   # how each encoder reads twelve made-up Arabic messages
+```
+
 Before turning one on, measure it on your own reviewed cases:
 
 ```bash

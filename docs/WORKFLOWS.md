@@ -275,6 +275,15 @@ past cases are from their own nearest one, when more than half of its facts are 
 without one it reads facts and records only. Every case goes to a person anyway; this tells them when the
 predictions, precedents and plan have little behind them. **It never changes the proposed action.**
 
+For an unfamiliar case, the tenant's LLM also writes a review for the person (`assessment.unfamiliar_review`). The
+pack's `review_language` says which language it is written in, for whoever decides the cases: `"en"` (the default),
+`"ar"`, or `"message"` (the language the customer wrote in). An English-speaking team handling Arabic messages keeps
+`"en"`; quotes from the message stay as written.
+
+```json
+"review_language": "ar"
+```
+
 ## 8. A goal for your workflow, and a plan for each case
 
 A pack can say what it is trying to achieve, as weights on the outcomes you record:

@@ -5,6 +5,13 @@ deductions, handles contradictions, and generates traceable proof graphs.
 
 from typing import Dict, List, Optional, Any
 from cdm.cognitive.state import ReasoningTrace, ReasoningStep, WorldState, ContextFrame
+from cdm.language import fold_text
+
+# Arabic restriction words, matched on fold_text() of the user's constraint ("لا تستخدم", "ممنوع", "يحظر", ...).
+_AR_RESTRICTION_KEYWORDS = (
+    "لا ", "لن ", "ممنوع", "يمنع", "امنع", "منع", "محظور", "يحظر", "حظر", "لا يجوز", "لا يسمح", "غير مسموح", "ابدا",
+    "تجنب", "استبعد", "باستثناء",
+)
 
 
 class ReasoningEngine:
@@ -138,7 +145,10 @@ class ReasoningEngine:
             u_norm = user_c.lower().replace("-", "_")
             for cand in candidate_actions:
                 c_norm = cand.lower().replace("-", "_")
-                if (cand.lower() in user_c.lower() or c_norm in u_norm) and any(kw in user_c.lower() for kw in restriction_keywords):
+                restricts = any(kw in user_c.lower() for kw in restriction_keywords) or any(
+                    kw in f"{fold_text(user_c)} " for kw in _AR_RESTRICTION_KEYWORDS
+                )
+                if (cand.lower() in user_c.lower() or c_norm in u_norm) and restricts:
                     violated_constraints.append(f"User Constraint Violation: {cand} is restricted by instruction '{user_c}'")
                     steps.append(
                         ReasoningStep(

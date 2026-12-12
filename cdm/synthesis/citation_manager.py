@@ -9,6 +9,8 @@ import re
 import json
 from pydantic import BaseModel, Field
 
+from cdm.language import fold_text
+
 
 class GroundedCitation(BaseModel):
     """Citation metadata connecting an assertion to verified backing evidence."""
@@ -68,7 +70,7 @@ class CitationManager:
 
         for claim in claims:
             matched = False
-            claim_words = set(re.findall(r"\w+", claim.lower()))
+            claim_words = set(re.findall(r"\w+", fold_text(claim)))
 
             # 1. Match against Document Passages
             for p in passages:
@@ -77,7 +79,7 @@ class CitationManager:
                 p_title = getattr(p, "title", "Document") if hasattr(p, "title") else p.get("title", "Document")
                 p_repo = getattr(p, "source_repository", "Enterprise Repository") if hasattr(p, "source_repository") else p.get("source_repository", "")
 
-                overlap = len(claim_words.intersection(set(re.findall(r"\w+", p_content.lower()))))
+                overlap = len(claim_words.intersection(set(re.findall(r"\w+", fold_text(p_content)))))
                 if overlap >= 3:
                     citations.append(
                         GroundedCitation(
@@ -102,7 +104,7 @@ class CitationManager:
             for r in rules:
                 desc = r.get("description") or r.get("condition_description") or ""
                 r_id = r.get("rule_id", "RULE")
-                overlap = len(claim_words.intersection(set(re.findall(r"\w+", desc.lower()))))
+                overlap = len(claim_words.intersection(set(re.findall(r"\w+", fold_text(desc)))))
                 if overlap >= 2:
                     citations.append(
                         GroundedCitation(
@@ -127,7 +129,7 @@ class CitationManager:
             for ef in ext_facts:
                 f_text = ef.get("fact", "")
                 f_source = ef.get("source", "External Telemetry")
-                overlap = len(claim_words.intersection(set(re.findall(r"\w+", f_text.lower()))))
+                overlap = len(claim_words.intersection(set(re.findall(r"\w+", fold_text(f_text)))))
                 if overlap >= 2:
                     citations.append(
                         GroundedCitation(

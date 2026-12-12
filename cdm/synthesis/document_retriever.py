@@ -11,6 +11,7 @@ import time
 import re
 from pydantic import BaseModel, Field
 
+from cdm.language import WORD, fold_text, has_arabic
 from cdm.retrieval.vector_store import PersistentVectorStore
 
 
@@ -62,13 +63,42 @@ def _stem(w: str) -> str:
     return w
 
 
+# Arabic words that say nothing about a passage, folded as fold_text() folds the text.
+_AR_STOPWORDS = frozenset(fold_text(
+    "من إلى الى عن على في فى مع هذا هذه ذلك تلك هناك هنا التي الذي الذين اللذين هو هي هم هن انا أنا نحن انت أنت انتم "
+    "ما ماذا متى اين أين كيف لماذا هل كم اي أي او أو ثم لكن بل قد لقد كان كانت يكون تكون كانوا ان إن أن لا لم لن ليس "
+    "كل بعض عند لدى بين حتى اذا إذا إذ لو و ف ب ل يا به بها له لها لهم فيه فيها منه منها عليه عليها الى ايضا أيضا "
+    "جدا فقط غير يتم تم"
+).split())
+_AR_PREFIXES = ("وال", "بال", "كال", "فال", "لل", "ال")
+_AR_SUFFIXES = ("ات", "ون", "ين", "ان", "ها", "هم", "كم", "نا", "ه", "ي")
+
+
+def _stem_arabic(w: str) -> str:
+    """A light Arabic stem, the same for a word's common forms: 'السياسات', 'سياسة' and 'بالسياسة' meet."""
+    for p in _AR_PREFIXES:
+        if w.startswith(p) and len(w) - len(p) >= 3:
+            w = w[len(p):]
+            break
+    for s in _AR_SUFFIXES:
+        if w.endswith(s) and len(w) - len(s) >= 3:
+            return w[: -len(s)]
+    return w
+
+
 def _content_terms(text: str) -> set:
-    """The words that carry meaning, stemmed: 'versions' matches 'version'. Numbers stay: 'tier 1'."""
+    """The words that carry meaning, stemmed: 'versions' matches 'version'. Numbers stay: 'tier 1'. Arabic words
+    too, after folding spelling variants and a light stem."""
     terms = set()
-    for w in re.findall(r"[a-z0-9]+", text.lower()):
-        if w in _STOPWORDS or (len(w) < 2 and not w.isdigit()):
+    for w in WORD.findall(fold_text(text)):
+        if w in _STOPWORDS or w in _AR_STOPWORDS or (len(w) < 2 and not w.isdigit()):
             continue
-        terms.add(_stem(w))
+        if w.isascii():
+            terms.update(_stem(part) for part in re.findall(r"[a-z0-9]+", w))
+        elif has_arabic(w):
+            terms.add(_stem_arabic(w))
+        else:
+            terms.add(w)
     return terms
 
 

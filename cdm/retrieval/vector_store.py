@@ -13,6 +13,8 @@ import hashlib
 from collections import Counter
 from pydantic import BaseModel, Field
 
+from cdm.language import fold_text
+
 
 class VectorRecord(BaseModel):
     """Stored vector record with metadata and passage content."""
@@ -52,7 +54,7 @@ class PersistentVectorStore:
         Uses sublinear term frequency weighting and L2 normalization to ensure
         strictly reproducible, high-accuracy cosine similarity.
         """
-        words = re.findall(r"\w+", text.lower())
+        words = re.findall(r"\w+", fold_text(text))
         vec = [0.0] * self.dimension
         if not words:
             return vec

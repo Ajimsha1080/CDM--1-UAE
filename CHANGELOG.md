@@ -8,6 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Arabic support.** `cdm/language.py` folds Arabic spelling variants (tashkeel, tatweel, alef forms, ى/ي, ة/ه,
+  Arabic-Indic digits and punctuation) so the evidence-quote check, `text_has` phrases, hashed words, past-case
+  matching, memory and the world model's categories treat them as one. The prompt-injection detector has Arabic
+  patterns for each signal; the built-in refund guards and the `refund_request` pack have Arabic phrases. Prompts ask
+  the LLM to quote Arabic evidence as written. A pack's `review_language` (`en` by default, `ar`, or `message`) sets
+  the language of unfamiliar-case reviews for the person who decides. `CDM_TEXT_ENCODER_REVISION` pins a text encoder
+  to one exact version outside Docker, as the image pins its own; the revision is part of the name networks record. Older
+  Windows-Arabic (cp1256) text files are decoded. The playground shows Arabic text right to left.
+  `scripts/measure_arabic_encoders.py` compares encoders on Arabic; the Docker image's encoder is now multilingual
+  (below).
+- **Arabic in the cognitive engine.** Intent routing, question types, perception signals and amounts, document search
+  (Arabic stop words and a light stem), citations, reference resolution and user constraints read Arabic. The answer
+  rewrite's checks (no new numbers, no claims of approval or execution) and the answer validator check Arabic answers,
+  with Arabic-Indic digits read as 0-9; the LLM is asked to answer in the question's language.
+
+### Changed
+- The Docker image's text encoder is now `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (revision
+  `e8f8c211`, file hashes checked), in place of the English-only `all-MiniLM-L6-v2`. It reads Arabic by meaning and
+  matches Arabic to English; on the AI-made English messages it came out level with MiniLM overall
+  (`docs/TEXT_ENCODERS.md`). It is larger (118M parameters against 22.7M) and about twice as slow per text. Networks
+  trained with MiniLM retrain with it in the background. The `Dockerfile` lists the build arguments for MiniLM.
+- Hashed words are now `hashed-words-v2`, which reads words in any script; v1 read only a-z and 0-9, so it saw
+  nothing in an Arabic message. English text gives the same vector as before. Networks trained with v1 still load and
+  score, and retrain with v2 in the background at the workflow's next decision.
+
 ## [1.1.0] - 2026-12-12 (Pilot Release)
 
 CDM is no longer a customer-support model. Any domain runs as a tenant-defined workflow, decided by rules and a

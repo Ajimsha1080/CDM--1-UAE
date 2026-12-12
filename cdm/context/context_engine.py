@@ -7,6 +7,9 @@ from typing import Dict, List, Optional, Any, Tuple
 import time
 import threading
 from cdm.cognitive.state import ContextFrame, PerceptionResult
+from cdm.language import fold_text
+
+_AR_FIRST_CONTACT = ("لم اتواصل ابدا", "لم اتصل ابدا", "اول مره اتواصل", "اول مره ابلغ", "اول مره اتصل", "لم ابلغ من قبل")
 
 
 class ContextEngine:
@@ -90,14 +93,17 @@ class ContextEngine:
         # Simple semantic contradiction check (e.g., claiming never contacted vs earlier interaction count > 0)
         current_text = perception.raw_text.lower()
 
-        if "never contacted" in current_text or "first time reporting" in current_text:
+        folded = fold_text(perception.raw_text)
+        if "never contacted" in current_text or "first time reporting" in current_text or any(c in folded for c in _AR_FIRST_CONTACT):
             interactions = perception.validated_tabular.get("interaction_count", 0)
             if interactions and interactions > 1:
                 contradictions.append(
                     f"Contradiction: user reports 'first time' or 'never contacted', but records indicate interaction_count={interactions}"
                 )
 
-        if "immediately" in current_text and "urgent" in current_text:
+        if ("immediately" in current_text and "urgent" in current_text) or (
+            any(w in folded for w in ("فورا", "حالا")) and any(w in folded for w in ("عاجل", "طارئ"))
+        ):
             urgency = perception.validated_tabular.get("urgency_level")
             if urgency == "low":
                 contradictions.append("Contradiction: text conveys critical urgency but tabular urgency_level is 'low'")
