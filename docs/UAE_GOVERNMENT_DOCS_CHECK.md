@@ -4,7 +4,7 @@
 > the questions were written for this check**, and the Emirati wording is not yet checked by a native speaker. It
 > measures finding the passage that holds the answer, not the wording of an answer and not decisions on cases.
 
-- Date: 2026-12-19 19:20 +0530; commit `cabeaa3` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. No LLM is used.
+- Date: 2026-12-21 02:11 +0530; commit `8a5764a`; Windows-11-10.0.26300-SP0; Python 3.14.0. No LLM is used.
 - Text encoder for the search by meaning: paraphrase-multilingual-MiniLM-L12-v2.
 
 | Document | characters | passages | SHA-256 |
@@ -22,20 +22,24 @@
 
 Each question is asked in formal Arabic and in Emirati. **first**: the first passage holds the answer. **in 3**: one of the three passages CDM uses does. For a guide the passage must also be on the right service's pages. **no answer**: questions the documents do not answer, for which the right result is no passage.
 
-The search was improved on every group but the last, so their scores flatter it. The **new** questions were written after the last change, on a guide not searched before: they show what to expect of another document.
+The search was improved on every group but the last, so their scores flatter it. The **new** questions were written before the last change and scored after it, on guides the search had been improved on with other questions; the author of the search wrote them. For the last two groups a passage is right when it names the service.
 
 | Search | Questions | formal: first | formal: in 3 | Emirati: first | Emirati: in 3 | no answer: finds nothing |
 |---|---|---:|---:|---:|---:|---:|
-| words (the default) | first three sources | 17 of 20 | 19 of 20 | 14 of 20 | 19 of 20 | 3 of 8 |
-| words (the default) | water and electricity guide | 9 of 12 | 10 of 12 | 6 of 12 | 7 of 12 |  |
-| words (the default) | tax guide | 9 of 12 | 11 of 12 | 5 of 12 | 8 of 12 |  |
-| words (the default) | municipality and endowments guides | 13 of 20 | 18 of 20 | 8 of 20 | 13 of 20 | 6 of 8 |
-| words (the default) | **new questions** | 11 of 13 | 12 of 13 | 10 of 13 | 11 of 13 | 4 of 8 |
-| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | first three sources | 17 of 20 | 19 of 20 | 14 of 20 | 19 of 20 | 3 of 8 |
-| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | water and electricity guide | 9 of 12 | 10 of 12 | 6 of 12 | 7 of 12 |  |
-| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | tax guide | 9 of 12 | 11 of 12 | 5 of 12 | 8 of 12 |  |
-| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | municipality and endowments guides | 13 of 20 | 19 of 20 | 8 of 20 | 13 of 20 | 6 of 8 |
-| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | **new questions** | 11 of 13 | 12 of 13 | 10 of 13 | 11 of 13 | 4 of 8 |
+| words (the default) | first three sources | 17 of 20 | 19 of 20 | 14 of 20 | 19 of 20 | 2 of 8 |
+| words (the default) | water and electricity guide | 9 of 12 | 10 of 12 | 8 of 12 | 9 of 12 |  |
+| words (the default) | tax guide | 9 of 12 | 11 of 12 | 6 of 12 | 9 of 12 |  |
+| words (the default) | municipality and endowments guides | 13 of 20 | 18 of 20 | 10 of 20 | 16 of 20 | 6 of 8 |
+| words (the default) | Fujairah guide | 11 of 13 | 12 of 13 | 11 of 13 | 12 of 13 | 4 of 8 |
+| words (the default) | everyday wording, four guides | 21 of 22 | 22 of 22 | 15 of 22 | 19 of 22 | 6 of 12 |
+| words (the default) | **new questions** | 20 of 20 | 20 of 20 | 12 of 20 | 13 of 20 | 5 of 8 |
+| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | first three sources | 17 of 20 | 19 of 20 | 14 of 20 | 19 of 20 | 2 of 8 |
+| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | water and electricity guide | 9 of 12 | 10 of 12 | 8 of 12 | 9 of 12 |  |
+| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | tax guide | 9 of 12 | 11 of 12 | 6 of 12 | 9 of 12 |  |
+| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | municipality and endowments guides | 13 of 20 | 19 of 20 | 10 of 20 | 16 of 20 | 6 of 8 |
+| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | Fujairah guide | 11 of 13 | 12 of 13 | 11 of 13 | 12 of 13 | 4 of 8 |
+| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | everyday wording, four guides | 21 of 22 | 22 of 22 | 15 of 22 | 19 of 22 | 6 of 12 |
+| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | **new questions** | 20 of 20 | 20 of 20 | 11 of 20 | 13 of 20 | 5 of 8 |
 
 ## Every question
 
@@ -70,11 +74,11 @@ The rank of the first right passage, formal / Emirati; ✗: not in the first thr
 | كم رسوم تغيير اسم المالك؟<br>أبا أغير اسم المالك، بكم؟ | holdout_guide | 2 / 2 | 2 / 2 |
 | ما رسوم طلب نقل الخدمات؟<br>كم أدفع عشان نقل خدمات الكهربا والماي؟ | holdout_guide | 1 / 1 | 1 / 1 |
 | كم مرة في السنة يمكن تأجيل موعد السداد؟<br>كم مرة في السنة أقدر أأجل دفع الفاتورة؟ | holdout_guide | 1 / 1 | 1 / 1 |
-| كم يستغرق استرداد المبالغ الدائنة في الحساب؟<br>كم ياخذ وقت لين ترجعون لي الفلوس الزايدة في حسابي؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
+| كم يستغرق استرداد المبالغ الدائنة في الحساب؟<br>كم ياخذ وقت لين ترجعون لي الفلوس الزايدة في حسابي؟ | holdout_guide | 1 / 1 | 1 / 1 |
 | ما غرامة التلاعب بالعداد؟<br>كم غرامة اللي يلعب في العداد؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
 | ما الفئات التي يؤجل قطع الخدمة عنها في الحالات الإنسانية؟<br>منو اللي ما تقطعون عنهم الكهربا في الحالات الإنسانية؟ | holdout_guide | ✗ / ✗ | ✗ / ✗ |
 | ما المقصود بمبلغ التأمين الذي يدفعه المتعامل للشركة؟<br>شو يعني مبلغ التأمين اللي ندفعه حق الشركة؟ | holdout_guide | ✗ / ✗ | ✗ / ✗ |
-| ما رقم الاتصال لمتابعة طلب توصيل الكهرباء؟<br>شو الرقم اللي أتصل عليه أتابع طلب توصيل الكهربا؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
+| ما رقم الاتصال لمتابعة طلب توصيل الكهرباء؟<br>شو الرقم اللي أتصل عليه أتابع طلب توصيل الكهربا؟ | holdout_guide | 1 / 1 | 1 / 1 |
 | كم تستغرق معالجة الشكاوى العادية في الهيئة الاتحادية للضرائب؟<br>كم يوم ياخذ حل الشكوى العادية عند الضرايب؟ | fta_services | 1 / 3 | 1 / 3 |
 | ما رسوم إصدار شهادات التسجيل؟<br>بكم شهادة التسجيل؟ | fta_services | 1 / 1 | 1 / 1 |
 | ما رسوم تسجيل المناطق المحددة للضريبة الانتقائية؟<br>كم أدفع عشان أسجل منطقة محددة للضريبة الانتقائية؟ | fta_services | 1 / 1 | 1 / 1 |
@@ -84,20 +88,20 @@ The rank of the first right passage, formal / Emirati; ✗: not in the first thr
 | خلال كم يوم يجب تقديم طلب إعادة النظر؟<br>كم يوم عندي عشان أقدم طلب إعادة نظر؟ | fta_services | 1 / 1 | 1 / 1 |
 | ما حد التسجيل الإلزامي لضريبة القيمة المضافة؟<br>من كم درهم لازم أسجل في ضريبة القيمة المضافة؟ | fta_services | 1 / ✗ | 1 / ✗ |
 | كم يستغرق تسجيل محلات التجزئة في نظام رد الضريبة للسياح؟<br>كم يوم ياخذ تسجيل محلي في نظام رد الضريبة حق السياح؟ | fta_services | 2 / 3 | 2 / 3 |
-| ما الحد الأدنى للغرامات لطلب التقسيط؟<br>أبا أقسط الغرامات، كم أقل مبلغ؟ | fta_services | 1 / ✗ | 1 / ✗ |
+| ما الحد الأدنى للغرامات لطلب التقسيط؟<br>أبا أقسط الغرامات، كم أقل مبلغ؟ | fta_services | 1 / 1 | 1 / 1 |
 | كم يستغرق الرد على المقترح؟<br>قدمت مقترح، متى تردون علي؟ | fta_services | ✗ / ✗ | ✗ / ✗ |
 | ما رسوم تسجيل شركات التخليص الجمركي؟<br>تسجيل شركة التخليص الجمركي ببلاش ولا بفلوس؟ | fta_services | 1 / 1 | 1 / 1 |
 | كم رسوم إصدار تصريح عمل ليلي؟<br>أبا تصريح شغل في الليل، بكم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
-| كم رسوم طلب تصريح شطب موقف؟<br>أبا أشطب موقف سيارات، كم أدفع؟ | ajman_municipality | 1 / ✗ | 1 / ✗ |
+| كم رسوم طلب تصريح شطب موقف؟<br>أبا أشطب موقف سيارات، كم أدفع؟ | ajman_municipality | 1 / 1 | 1 / 1 |
 | كم رسوم تجديد رخصة حفر بئر زراعي؟<br>أبا أجدد رخصة البير مال المزرعة، كم الرسوم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
 | كم يستغرق إصدار رخصة بناء؟<br>كم يوم تاخذ رخصة البناء؟ | ajman_municipality | 1 / ✗ | 1 / ✗ |
 | ما رسوم اعتماد أحواض السباحة الجديدة؟<br>عندي حوض سباحة جديد، بكم اعتماده؟ | ajman_municipality | 1 / 1 | 1 / 1 |
 | كم رسوم اعتماد شركات تنظيف خزانات مياه الشرب؟<br>شركتنا تنظف خزانات الماي، كم رسوم الاعتماد؟ | ajman_municipality | 1 / 1 | 1 / 1 |
 | ما رسوم الإفراج الصحي عن شحنات المواد الغذائية في ميناء عجمان؟<br>كم ندفع عشان الإفراج الصحي عن شحنة أكل في ميناء عجمان؟ | ajman_municipality | 2 / 2 | 2 / 2 |
-| هل خدمة نقل النفايات المنزلية مجانية؟<br>نقل الزبالة من البيت ببلاش؟ | ajman_municipality | 1 / ✗ | 1 / ✗ |
+| هل خدمة نقل النفايات المنزلية مجانية؟<br>نقل الزبالة من البيت ببلاش؟ | ajman_municipality | 1 / 3 | 1 / 3 |
 | كم يستغرق تدقيق منسوب بوابة خارجية؟<br>كم يوم ياخذ تدقيق منسوب البوابة الخارجية؟ | ajman_municipality | 1 / 1 | 1 / 1 |
-| ما المستندات المطلوبة لإصدار رخصة السلامة العامة؟<br>شو الأوراق المطلوبة حق رخصة السلامة العامة للبناية؟ | ajman_municipality | ✗ / ✗ | 2 / ✗ |
-| كم رسوم طلب تحديد أرض؟<br>أبا أحدد أرضي، كم الرسوم؟ | ajman_municipality | 1 / 3 | 1 / 3 |
+| ما المستندات المطلوبة لإصدار رخصة السلامة العامة؟<br>شو الأوراق المطلوبة حق رخصة السلامة العامة للبناية؟ | ajman_municipality | ✗ / 2 | 2 / 2 |
+| كم رسوم طلب تحديد أرض؟<br>أبا أحدد أرضي، كم الرسوم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
 | كم رسوم تصريح سحب مياه من البحر؟<br>أبا أسحب ماي من البحر، بكم التصريح؟ | ajman_municipality | 2 / 2 | 2 / 2 |
 | كم رسوم مزاولة نشاط حملات الحج والعمرة؟<br>أبا أفتح حملة حج وعمرة، كم الرسوم؟ | awqaf_services | 2 / ✗ | 2 / ✗ |
 | كم يستغرق الرد على طلب الاسترحام؟<br>قدمت طلب استرحام، كم يوم ياخذ؟ | awqaf_services | 1 / 1 | 1 / 1 |
@@ -110,7 +114,7 @@ The rank of the first right passage, formal / Emirati; ✗: not in the first thr
 | كم رسوم إصدار ملكية بدل فاقد؟<br>ضاعت ملكية الأرض، كم رسوم بدل الفاقد؟ | fujairah_municipality | 1 / 1 | 1 / 1 |
 | كم رسوم شهادة توصيل خدمات الكهرباء والماء؟<br>بكم شهادة توصيل الكهربا والماي؟ | fujairah_municipality | ✗ / 1 | ✗ / 1 |
 | كم رسوم طلب استشارة قانونية؟<br>أبا استشارة قانونية، بكم؟ | fujairah_municipality | 1 / 1 | 1 / 1 |
-| كم رسوم تسجيل مركبة غذائية؟<br>أبا أسجل سيارة أكل، كم الرسوم؟ | fujairah_municipality | 1 / ✗ | 1 / ✗ |
+| كم رسوم تسجيل مركبة غذائية؟<br>أبا أسجل سيارة أكل، كم الرسوم؟ | fujairah_municipality | 1 / 1 | 1 / 1 |
 | كم رسوم تصريح بيع الوجبات خلال نهار رمضان؟<br>أبا أبيع أكل في نهار رمضان، بكم التصريح؟ | fujairah_municipality | 1 / 1 | 1 / 1 |
 | كم يستغرق فحص العسل؟<br>كم يوم ياخذ فحص العسل؟ | fujairah_municipality | 1 / 1 | 1 / 1 |
 | كم رسوم طلب زيارة موقع؟<br>أباكم تزورون الموقع، كم الرسوم؟ | fujairah_municipality | 1 / ✗ | 1 / ✗ |
@@ -120,6 +124,48 @@ The rank of the first right passage, formal / Emirati; ✗: not in the first thr
 | كم يستغرق طلب شكوى من مستهلك؟<br>أنا مستهلك وقدمت شكوى، كم يوم تاخذ؟ | fujairah_municipality | 1 / 1 | 1 / 1 |
 | كم رسوم صورة من مخطط الأرض؟<br>أبا صورة من مخطط أرضي، بكم؟ | fujairah_municipality | 1 / 1 | 1 / 1 |
 | ما هي رسالة إخلاء الطرف؟<br>شو يعني رسالة إخلاء طرف؟ | fujairah_municipality | 3 / 3 | 3 / 3 |
+| كم رسوم طلب فك حجز مركبة؟<br>سيارتي محجوزة عند البلدية وأبا أفكها، بكم؟ | ajman_municipality | 1 / 2 | 1 / 2 |
+| كم رسوم طلب دمج الأراضي؟<br>عندي أرضين وأبا أدمجهم، بكم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
+| كم رسوم طلب تغيير مقاول؟<br>أبا أبدل المقاول مالي، بكم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
+| كم رسوم طلب إصدار تصريح عمل ليلي في عجمان؟<br>نبا نشتغل في الليل في عجمان، بكم التصريح؟ | ajman_municipality | 1 / 1 | 1 / 1 |
+| كم رسوم طلب إضافة طابق؟<br>أبا أزيد طابق فوق بيتي، بكم؟ | ajman_municipality | 1 / ✗ | 1 / ✗ |
+| كم رسوم طلب تغيير استعمال الأرض؟<br>أبا أغير استعمال أرضي من سكني لتجاري، بكم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
+| كم رسوم تجديد رخصة بناء؟<br>رخصة البناء مالتي خلصت وأبا أجددها، بكم؟ | ajman_municipality | 1 / 2 | 1 / 2 |
+| كم رسوم طلب تجديد عقد سكني في عجمان؟<br>أبا أجدد عقد الشقة في عجمان، بكم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
+| كم يستغرق تجديد التصاريح اللاسلكية؟<br>أبا أجدد تصريح اللاسلكي، كم ياخذ؟ | tdra_services | 1 / 1 | 1 / 1 |
+| كم يستغرق إلغاء التصاريح اللاسلكية؟<br>أبا أكنسل تصريح اللاسلكي، كم ياخذ وقت؟ | tdra_services | 1 / 3 | 1 / 3 |
+| كم رسوم تجديد تسجيل موردي أجهزة الاتصالات؟<br>أنا مورد أجهزة اتصالات وأبا أجدد تسجيلي، بكم؟ | tdra_services | 1 / 1 | 1 / 1 |
+| كم رسوم عدم ممانعة مزاولة نشاط إلكتروني؟<br>أبا أفتح نشاط إلكتروني، بكم ورقة عدم الممانعة؟ | tdra_services | 1 / 1 | 1 / 1 |
+| كم يستغرق إصدار تصريح الإفراج الجمركي لأجهزة الاتصالات؟<br>أجهزة الاتصالات مالتي في الجمارك، كم ياخذ تصريح الإفراج؟ | tdra_services | 1 / 1 | 1 / 1 |
+| كم رسوم إصدار شهادة الموطن الضريبي؟<br>أبا أطلع شهادة الموطن الضريبي، بكم؟ | fta_services | 1 / 1 | 1 / 1 |
+| كم يستغرق إلغاء التسجيل لضريبة القيمة المضافة؟<br>سكرت شركتي وأبا ألغي تسجيل ضريبة القيمة المضافة، كم ياخذ؟ | fta_services | 1 / 3 | 1 / 3 |
+| كم يستغرق تقسيط الغرامات الإدارية؟<br>عليي غرامات ضريبة وأبا أقسطها، كم ياخذ الطلب؟ | fta_services | 1 / 1 | 1 / 1 |
+| كم رسوم تسجيل وكيل ضريبي؟<br>أبا أسجل وكيل ضريبي، بكم؟ | fta_services | 1 / 1 | 1 / 1 |
+| كم يستغرق تعديل السجلات الضريبية؟<br>أبا أعدل بياناتي في الضريبة، كم ياخذ؟ | fta_services | 1 / ✗ | 1 / ✗ |
+| كم رسوم نقل عداد الكهرباء؟<br>أبا أنقل عداد الكهربا من مكانه، بكم؟ | holdout_guide | 1 / 1 | 1 / 1 |
+| كم رسوم تركيب عداد بدل العداد المفقود؟<br>ضاع العداد وأبا واحد بداله، بكم؟ | holdout_guide | 1 / 1 | 1 / 1 |
+| كم يستغرق إصدار شهادة براءة الذمة؟<br>أبا براءة ذمة من الكهربا، كم ياخذ؟ | holdout_guide | 1 / 1 | 1 / 1 |
+| كم رسوم تغيير اسم المالك في عداد الكهرباء؟<br>اشتريت بيت وأبا أحول الكهربا باسمي، بكم؟ | holdout_guide | 2 / ✗ | 2 / ✗ |
+| كم رسوم طلب تدقيق حدود أرض؟<br>جاري داخل على أرضي وأبا حد يشيك حدودها، بكم؟ | ajman_municipality | 1 / ✗ | 1 / ✗ |
+| كم رسوم طلب تصديق عقد سكن موظفين جديد؟<br>عندي سكن موظفين وأبا أصدق العقد، بكم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
+| كم رسوم طلب إصدار رخصة بناء مبنى قائم؟<br>البيت مبني من زمان وأبا رخصة بناء حقه، بكم؟ | ajman_municipality | 1 / ✗ | 1 / ✗ |
+| كم رسوم طلب رفع فئة مقاول؟<br>أنا مقاول وأبا أرفع فئتي، بكم؟ | ajman_municipality | 1 / 1 | 1 / 1 |
+| كم رسوم طلب تسجيل عقار؟<br>اشتريت بيت وأبا أسجله، بكم؟ | ajman_municipality | 1 / ✗ | 1 / ✗ |
+| كم رسوم استئجار الأراضي الاستثمارية؟<br>أبا أستأجر أرض استثمارية، بكم؟ | ajman_municipality | 1 / ✗ | 1 / ✗ |
+| كم يستغرق تعديل التصاريح اللاسلكية؟<br>عندي تصريح لاسلكي وأبا أعدله، كم ياخذ؟ | tdra_services | 1 / 3 | 1 / 3 |
+| كم رسوم إلغاء تسجيل موردي أجهزة الاتصالات؟<br>أنا مورد أجهزة اتصالات وأبا ألغي التسجيل، بكم؟ | tdra_services | 1 / 1 | 1 / 1 |
+| كم رسوم تجديد اعتماد أجهزة الاتصالات؟<br>أبا أجدد اعتماد جهاز اتصالات، بكم؟ | tdra_services | 1 / 1 | 1 / 1 |
+| كم رسوم تجديد ترخيص المسجلين المعتمدين للنطاقات؟<br>أنا مسجل نطاقات معتمد وأبا أجدد الترخيص، بكم؟ | tdra_services | 1 / 1 | 1 / 1 |
+| كم رسوم إصدار ترخيص مزودي خدمات الثقة؟<br>شركتي تقدم خدمات الثقة وأبا ترخيص، بكم؟ | tdra_services | 1 / 1 | 1 / 2 |
+| كم يستغرق تسجيل وكالة ضريبية؟<br>أبا أسجل وكالة ضريبية، كم ياخذ؟ | fta_services | 1 / 1 | 1 / 1 |
+| كم يستغرق تسجيل أمين المستودع؟<br>أبا أسجل أمين مستودع، كم ياخذ؟ | fta_services | 1 / 1 | 1 / 1 |
+| كم يستغرق إلغاء التسجيل للضريبة الانتقائية؟<br>ما عاد أبيع سلع انتقائية وأبا ألغي التسجيل، كم ياخذ؟ | fta_services | 1 / 1 | 1 / 1 |
+| كم يستغرق طلب إعادة نظر؟<br>مب راضي عن قرار الضريبة وأبا تعيدون النظر، كم ياخذ؟ | fta_services | 1 / 1 | 1 / 1 |
+| كم يستغرق طلب الطوابع الرقمية الضريبية؟<br>أبا أطلب طوابع رقمية، كم ياخذ؟ | fta_services | 1 / 1 | 1 / 1 |
+| كم رسوم الفحص الفني للعداد؟<br>أحس العداد يقرا غلط وأبا تفحصونه، بكم؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
+| كم رسوم القطع الدائم للكهرباء؟<br>أبا أقطع الكهربا نهائي عن البيت، بكم؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
+| كم يستغرق طلب تقسيط المبالغ المستحقة؟<br>فاتورتي وايد وأبا أقسطها، كم ياخذ الطلب؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
+| كم رسوم شهادة خلو الأرض من خدمات الكهرباء والماء؟<br>أبا شهادة إن أرضي ما فيها خدمات كهربا وماي، بكم؟ | holdout_guide | 1 / 1 | 1 / 1 |
 
 Questions the documents do not answer:
 
@@ -130,7 +176,7 @@ Questions the documents do not answer:
 | ما مواعيد زيارة المرضى في المستشفى؟ | nothing found | nothing found |
 | كم تبلغ غرامة الوقوف الخاطئ للسيارات؟ | nothing found | nothing found |
 | ما متطلبات إصدار جواز سفر لمولود جديد؟ | ✗ showed a passage | ✗ showed a passage |
-| متى تبدأ الإجازة الصيفية للمدارس؟ | nothing found | nothing found |
+| متى تبدأ الإجازة الصيفية للمدارس؟ | ✗ showed a passage | ✗ showed a passage |
 | كيف أستخرج شهادة زواج؟ | ✗ showed a passage | ✗ showed a passage |
 | ما رسوم تسجيل عقد إيجار شقة؟ | ✗ showed a passage | ✗ showed a passage |
 | ما مواعيد قطار الاتحاد؟ | nothing found | nothing found |
@@ -149,3 +195,23 @@ Questions the documents do not answer:
 | كم تكلفة عملية الليزر للعيون؟ | nothing found | nothing found |
 | أين يقع أقرب مركز شرطة؟ | nothing found | nothing found |
 | ما موعد عيد الأضحى هذا العام؟ | nothing found | nothing found |
+| أبا أطلع جواز حق ولدي، بكم؟ | nothing found | nothing found |
+| كم ياخذ توصيل الطلب من المطعم؟ | nothing found | nothing found |
+| أبا أغير لون سيارتي، بكم؟ | ✗ showed a passage | ✗ showed a passage |
+| أبا أسجل ولدي في المدرسة، كم الرسوم؟ | nothing found | nothing found |
+| بكم تذكرة الطيارة حق لندن؟ | nothing found | nothing found |
+| أبا أجدد ليسن السواقة، بكم؟ | nothing found | nothing found |
+| ضاعت بطاقة البنك، بكم وحدة يديدة؟ | nothing found | nothing found |
+| أبا أأجر سيارة أسبوع، بكم؟ | ✗ showed a passage | ✗ showed a passage |
+| كم ياخذ علاج الأسنان؟ | ✗ showed a passage | ✗ showed a passage |
+| أبا أحجز ملعب كورة، بكم الساعة؟ | ✗ showed a passage | ✗ showed a passage |
+| كم رسوم تجديد الإقامة؟ | ✗ showed a passage | ✗ showed a passage |
+| كم سعر باقة الإنترنت المنزلي؟ | ✗ showed a passage | ✗ showed a passage |
+| أبا أصلح تلفوني وأغير الشاشة، بكم؟ | nothing found | nothing found |
+| عندي موعد في المستشفى وأبا أغيره، كم ياخذ؟ | ✗ showed a passage | ✗ showed a passage |
+| أبا أشتري بيت وأبا قرض، كم الفايدة؟ | nothing found | nothing found |
+| بكم حلاقة الشعر؟ | nothing found | nothing found |
+| ولدي مريض وأبا دكتور، بكم الكشفية؟ | nothing found | nothing found |
+| أبا أحجز فندق وأبا غرفتين، بكم؟ | nothing found | nothing found |
+| أبا أسافر وأبا تأمين سفر، بكم؟ | ✗ showed a passage | ✗ showed a passage |
+| كم ياخذ الطريق لين العين؟ | ✗ showed a passage | ✗ showed a passage |
