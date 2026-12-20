@@ -55,6 +55,29 @@ def fold_text(text: str) -> str:
     return " ".join(fold_arabic(t.lower()).split())
 
 
+# Words that are only dialect, never formal Arabic (فصحى), as written after folding: Emirati and Gulf, Egyptian,
+# Levantine. Words that are also formal Arabic with another meaning are left out: ابي (my father), زين (adorn; a name),
+# الحين (the time), باغي (aggressor), هذي, نبي (prophet), بدي, ماشي (walking).
+DIALECT_WORDS = frozenset({
+    # Emirati and Gulf
+    "مب", "ابا", "ابغي", "تبغي", "نبغي", "شو", "وش", "ليش", "وايد", "اللحين", "عشان", "علشان", "بيزات", "بيزاتي",
+    "ياني", "ياتني", "خربان", "خربانه", "عطلان", "عطلانه", "مافيه", "مافي", "مو", "ربيعي", "ربيعتي", "امايه", "ابويه",
+    # found in real Emirati speech (Emirati TV and podcast transcripts) and never in formal UAE government text
+    "اللي", "بس", "وين", "منو", "انزين", "هيه", "هاي", "هاذي", "ويانا", "خلنا", "بعدين", "يلا", "شوف", "نشوف", "شي",
+    "انتوا", "وانتوا",
+    # Egyptian
+    "مش", "عايز", "عايزه", "عاوز", "عاوزه", "ازاي", "كده", "دلوقتي", "بتاع", "بتاعه", "بتاعي", "بايظ", "بايظه", "مفيش",
+    # Levantine
+    "هلق", "منيح", "منيحه",
+})
+
+
+def dialect_words(text: str) -> set:
+    """The words of a text that are only dialect, never formal Arabic, also with a joined 'and': 'وأبا' is 'أبا'."""
+    return {w if w in DIALECT_WORDS else w[1:] for w in words(text)
+            if w in DIALECT_WORDS or (w[0] == "و" and w[1:] in DIALECT_WORDS)}
+
+
 # Words of any script: letters and digits, never the underscore.
 WORD = re.compile(r"[^\W_]+")
 
@@ -62,6 +85,46 @@ WORD = re.compile(r"[^\W_]+")
 def words(text: str) -> list:
     """The words of a text after folding, in any script."""
     return WORD.findall(fold_text(text))
+
+
+# Words that ask something wherever they stand in an Arabic sentence, formal and Emirati, after folding
+_ASKING = frozenset({"كم", "بكم", "كيف", "متي", "اين", "وين", "شو", "وش", "ليش", "لماذا", "ماذا", "منو", "هل"})
+
+
+def is_question(text: str) -> bool:
+    """Whether a text asks something: it ends with ? or the Arabic ؟, or it is Arabic with a question word. People often
+    leave the mark out when they type."""
+    folded = fold_text(text).strip()
+    if folded.endswith("?"):
+        return True
+    return has_arabic(text) and (folded.startswith(("ما هي ", "ما هو ")) or bool(_ASKING & set(WORD.findall(folded))))
+
+
+# Emirati and Gulf words (the first group of DIALECT_WORDS, and the Emirati forms the refund pack names) with the
+# formal Arabic word of the same meaning, keyed as written after folding. A text encoder trained mostly on formal
+# Arabic reads the formal word better; used only by the network's dialect reader (CDM_NETWORK_DIALECT_READING).
+EMIRATI_TO_FORMAL = {
+    "مب": "ليس", "مو": "ليس", "ابا": "أريد", "ابغي": "أريد", "تبغي": "تريد", "نبغي": "نريد", "شو": "ماذا", "وش": "ماذا",
+    "ليش": "لماذا", "وايد": "كثيرا", "اللحين": "الآن", "عشان": "لأن", "علشان": "لأن", "بيزات": "نقود", "بيزاتي": "نقودي",
+    "ياني": "جاءني", "ياتني": "جاءتني", "خربان": "معطل", "خربانه": "معطلة", "عطلان": "معطل", "عطلانه": "معطلة",
+    "مافيه": "لا يوجد فيه", "مافي": "لا يوجد", "ربيعي": "صديقي", "ربيعتي": "صديقتي", "امايه": "أمي", "ابويه": "أبي",
+    "اللي": "الذي", "بس": "لكن", "وين": "أين", "منو": "من", "انزين": "حسنا", "هيه": "نعم", "هاي": "هذه", "هاذي": "هذه",
+    "ويانا": "معنا", "خلنا": "دعنا", "يلا": "هيا", "شوف": "انظر", "نشوف": "نرى", "شي": "شيء", "انتوا": "أنتم",
+    "زين": "جيد",
+}
+
+
+def emirati_to_formal(text: str) -> str:
+    """The text with each Emirati word above replaced by its formal Arabic word, in any spelling; the rest unchanged."""
+    def formal(m: "re.Match") -> str:
+        word = fold_text(m.group(0))
+        if word in EMIRATI_TO_FORMAL:
+            return EMIRATI_TO_FORMAL[word]
+        # With the article: البيزات -> النقود (only for a one-word formal form)
+        rest = EMIRATI_TO_FORMAL.get(word[2:]) if word.startswith("ال") else None
+        return "ال" + rest if rest and " " not in rest else m.group(0)
+
+    return WORD.sub(formal, text)
 
 
 def decode_text(data: bytes) -> str:

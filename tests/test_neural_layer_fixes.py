@@ -344,7 +344,9 @@ def test_groq_key_is_never_sent_over_plain_http(monkeypatch):
 def test_unsupported_provider_is_refused(monkeypatch):
     from cdm.llm.factory import get_llm_provider
 
-    for name in ("local", "anthropic", "openai_compatible"):
+    # "anthropic" was refused here from commit 1d34f19 (Groq only) until the owner chose, on 2026-12-18, to support
+    # Claude again (cdm/llm/anthropic_provider.py); tests/test_anthropic_provider.py checks it is accepted.
+    for name in ("local", "openai_compatible"):
         monkeypatch.setenv("CDM_LLM_PROVIDER", name)
         with pytest.raises(ValueError, match="Unsupported LLM provider"):
             get_llm_provider()

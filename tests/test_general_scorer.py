@@ -528,3 +528,26 @@ def test_imported_history_never_counts_as_unseen_when_a_retraining_is_compared(c
     _, evaluation = train(cases, hashed_words, HASHED_ENCODER, previous=previous, previous_through=through)
     assert evaluation["tested_on"] > 5  # the newest cases tested include live ones the network in use learned from
     assert evaluation["against_previous"]["cases"] == 5
+
+
+def test_the_dialect_reader_is_off_unless_turned_on(client):
+    client.embed["fn"] = lambda text: hashed_words("enc " + text, dim=32)
+    _decided(client, _texts(40))
+    assert client.post("/v1/workflows/loan_hardship/neural/train").json()["evaluation"]["encoder"] == TEXT_ENCODER
+
+
+def test_with_the_dialect_reader_on_networks_relearn_with_it_and_older_ones_keep_scoring(auto, monkeypatch):
+    from cdm.learning.general_scorer import DIALECT_READER_SUFFIX
+
+    auto.embed["fn"] = lambda text: hashed_words("enc " + text, dim=32)
+    _decided(auto, _texts(40))
+    assert auto.post("/v1/workflows/loan_hardship/neural/train").json()["evaluation"]["encoder"] == TEXT_ENCODER
+    monkeypatch.setenv("CDM_NETWORK_DIALECT_READING", "1")
+    # The network trained with the plain encoder still scores while the new one learns
+    case = auto.post("/v1/workflows/loan_hardship/cases", json={"text": "I lost my job.", "records": FULL, "facts": YES}).json()
+    assert "model_version" in case["assessment"]["neural_shadow"]
+    _decided(auto, _texts(1, seed=4))  # the next decision starts the retraining
+    auto.retrainer.wait(60)
+    network = auto.get("/v1/workflows/loan_hardship/neural").json()["network"]
+    assert network["version"] == 2 and network["encoder"] == TEXT_ENCODER + DIALECT_READER_SUFFIX
+    assert "text encoder is now" in network["evaluation"]["retrained_because"]

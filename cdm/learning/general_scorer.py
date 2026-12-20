@@ -26,7 +26,7 @@ from safetensors.torch import load as load_tensors
 from safetensors.torch import save as save_tensors
 from torch import nn
 
-from cdm.language import words
+from cdm.language import emirati_to_formal, words
 
 TextEncoder = Callable[[str], List[float]]
 
@@ -36,6 +36,11 @@ HASHED_ENCODER = "hashed-words-v2"
 LEGACY_HASHED_ENCODER = "hashed-words-v1"
 HASHED_ENCODERS = (HASHED_ENCODER, LEGACY_HASHED_ENCODER)
 TEXT_ENCODER = "text-encoder"
+# The dialect reader: the text encoder reads the message with its Emirati words put in formal Arabic, next to the
+# message's own words (hashed). Off unless CDM_NETWORK_DIALECT_READING is on, as in the Docker image; its name ends in this suffix, so a
+# network is never scored with a different reader than the one it learned from.
+DIALECT_READER_SUFFIX = "+dialect-reader-v1"
+DIALECT_WORDS_WEIGHT = 0.5  # the hashed words' share next to the encoder's unit-length meaning vector
 HASHED_DIM = 512
 HIDDEN = 64
 MIN_CASES = 30  # decided cases needed before training
@@ -82,8 +87,23 @@ def hashed_encoders() -> Dict[str, TextEncoder]:
 
 
 def pick_encoder(encoders: Dict[str, Any]) -> str:
-    """The loaded text encoder when there is one, else the current hashed words. Never the legacy reader."""
-    return next((n for n in encoders if n not in HASHED_ENCODERS), HASHED_ENCODER)
+    """The dialect reader when it is on, else the loaded text encoder when there is one, else the current hashed
+    words. Never the legacy reader."""
+    dialect = next((n for n in encoders if n.endswith(DIALECT_READER_SUFFIX)), None)
+    return dialect or next((n for n in encoders if n not in HASHED_ENCODERS), HASHED_ENCODER)
+
+
+def dialect_reading_enabled() -> bool:
+    return os.environ.get("CDM_NETWORK_DIALECT_READING", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def dialect_reader(embed: Callable[[str], Sequence[float]]) -> TextEncoder:
+    """The text encoder's meaning of the message with Emirati words put in formal Arabic, then the message's own
+    words: on made-up Emirati cases it caught more decisions than the encoder alone, without losing formal Arabic
+    (docs/ARABIC_LEARNING_CHECK.md)."""
+    def read(text: str) -> List[float]:
+        return list(embed(emirati_to_formal(text))) + [DIALECT_WORDS_WEIGHT * x for x in hashed_words(text)]
+    return read
 
 
 def facts_text(assessment: Dict[str, Any], records: Dict[str, Any]) -> str:

@@ -21,6 +21,14 @@ PRICING_PER_MILLION: Dict[str, Tuple[float, float]] = {
     "mock": (0.0, 0.0),
 }
 
+# Anthropic API prices (USD per million input, output tokens); check them on Anthropic's pricing page. Haiku 5.5's
+# are for prompts up to 100K tokens. Kept apart so an unknown Claude model is priced as Claude, not as an open model.
+CLAUDE_PRICING_PER_MILLION: Dict[str, Tuple[float, float]] = {
+    "claude-opus-5-5": (4.00, 20.00),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-haiku-5-5": (0.10, 0.50),
+}
+
 
 class LLMMessage(BaseModel):
     role: str = Field(..., description="'system', 'user', or 'assistant'")
@@ -83,9 +91,14 @@ class BaseLLMProvider(ABC):
             {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "cost_usd": 0.0, "request_count": 0},
         )
 
+    def total_usage(self) -> Dict[str, Any]:
+        """Usage summed over every tenant this provider has served."""
+        keys = ("input_tokens", "output_tokens", "total_tokens", "cost_usd", "request_count")
+        return {k: sum(u[k] for u in self._tenant_usage.values()) for k in keys}
+
     def calculate_cost(self, model_name: str, input_tokens: int, output_tokens: int) -> float:
         """Estimates cost in USD from per-million-token prices."""
-        pricing_per_million = PRICING_PER_MILLION
+        pricing_per_million = CLAUDE_PRICING_PER_MILLION if model_name.lower().startswith("claude") else PRICING_PER_MILLION
         # The operator's own price for the configured model, e.g. from their provider's price list: "input,output"
         override = os.environ.get("CDM_LLM_PRICE_PER_MILLION", "").strip()
         if override:

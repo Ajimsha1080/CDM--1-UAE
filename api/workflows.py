@@ -17,7 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from cdm.learning.autonomy import autonomy
 from cdm.learning.case_memory import find_precedents, forget_case, semantic_precedents_enabled
 from cdm.learning.general_scorer import (
-    TEXT_ENCODER, AutoRetrainer, NotEnoughData, ScorerStore, hashed_encoders, pick_encoder, shadow_stats, train,
+    DIALECT_READER_SUFFIX, TEXT_ENCODER, AutoRetrainer, NotEnoughData, ScorerStore, dialect_reader, dialect_reading_enabled,
+    hashed_encoders, pick_encoder, shadow_stats, train,
 )
 from cdm.learning.human_decisions import AlreadyDecided, HumanCase, HumanDecisionStore
 from cdm.learning.outcomes import expected_outcomes
@@ -182,7 +183,10 @@ def build_workflow_router(
         found: Dict[str, Callable[[str], List[float]]] = dict(hashed_encoders())
         embed = get_embedder()
         if embed is not None:
-            found[get_embedder_name() or TEXT_ENCODER] = lambda text: list(embed(text))
+            name = get_embedder_name() or TEXT_ENCODER
+            if dialect_reading_enabled():  # preferred for training; the plain encoder still scores older networks
+                found[name + DIALECT_READER_SUFFIX] = dialect_reader(embed)
+            found[name] = lambda text: list(embed(text))
         return found
 
     def shadow_score(tenant_id: str, name: str, text: str, assessment, records, actions) -> Optional[Dict[str, Any]]:

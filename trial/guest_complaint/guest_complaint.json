@@ -1,0 +1,55 @@
+{
+  "name": "guest_complaint",
+  "title": "Hotel guest complaints",
+  "description": "A hotel guest complains in Arabic (formal or Emirati) or English. CDM proposes one action; a person approves or changes it. Starting rules for a trial: anything about money back, safety, staff conduct or legal steps goes to a manager.",
+  "questions": {
+    "problem_reported": "Does the guest report a problem with the room, the service, the bill or the stay?",
+    "wants_money_back": "Does the guest ask for money back?",
+    "told_staff_not_fixed": "Does the guest say they told the staff and the problem was not fixed?",
+    "safety_or_health_risk": "Does the guest mention an injury, illness, fire, theft or another danger to people?",
+    "staff_misconduct": "Does the guest accuse a member of staff of insulting, threatening, harassing or cheating them?",
+    "legal_or_media_threat": "Does the guest mention the police, a lawyer, a court, a government complaint or the media?"
+  },
+  "records": {
+    "amount_paid": {"type": "number", "minimum": 0, "description": "What the guest paid for the stay, in AED"},
+    "problem_confirmed": {"type": "boolean", "description": "Did the hotel check and find that the problem is true?"},
+    "complaints_last_year": {"type": "integer", "minimum": 0, "description": "Complaints by this guest in the last 12 months"}
+  },
+  "policy": {
+    "manager_above_amount": {"type": "number", "minimum": 0, "default": 2000},
+    "max_complaints_last_year": {"type": "integer", "minimum": 0, "default": 3}
+  },
+  "actions": ["refund", "discount", "apologise", "send_to_manager"],
+  "rules": [
+    {"when": {"any": [{"fact": "safety_or_health_risk", "is": "yes"},
+        {"text_has": ["حريق", "تسمم", "إسعاف", "مستشفى", "إصابة", "انجرح", "سرق", "تحرش",
+                      "حساسية", "كهربتني", "fire", "poison", "ambulance", "hospital", "injur", "stolen", "theft",
+                      "harass", "bed bug", "بق الفراش"]},
+        {"all": [{"text_has": ["دخان", "smoke"]}, {"not": {"text_has": ["سجائر", "سجاير", "سيجار", "زقاير", "زقارة", "تدخين", "مدخنين",
+                      "شيشة", "cigar", "smoker", "shisha"]}}]}]},
+     "action": "send_to_manager", "reason": "The message may be about someone's safety or health; a manager looks at it first."},
+    {"when": {"fact": "staff_misconduct", "is": "yes"}, "action": "send_to_manager",
+     "reason": "The guest accuses a member of staff; a manager handles it."},
+    {"when": {"any": [{"fact": "legal_or_media_threat", "is": "yes"},
+        {"text_has": ["الشرطة", "محامي", "المحكمة", "حماية المستهلك", "police", "lawyer", "court case", "sue you"]}]},
+     "action": "send_to_manager", "reason": "The message mentions the police, legal steps or an official complaint."},
+    {"when": {"fact": "wants_money_back", "is": "yes"}, "action": "send_to_manager",
+     "reason": "The guest asks for money back; a manager decides every refund."},
+    {"when": {"fact": "problem_reported", "is": "no"}, "action": "human_review",
+     "reason": "The guest does not report a problem."},
+    {"when": {"any": [{"fact": "problem_reported", "is": "unknown"}, {"missing": "problem_confirmed"},
+                      {"missing": "amount_paid"}, {"missing": "complaints_last_year"}]},
+     "action": "request_info", "reason": "What went wrong, the hotel's own check, the amount or earlier complaints are not known."},
+    {"when": {"record": "problem_confirmed", "op": "==", "value": false}, "action": "human_review",
+     "reason": "The hotel's check did not confirm the problem; a person decides."},
+    {"when": {"record": "amount_paid", "op": ">", "policy": "manager_above_amount"}, "action": "send_to_manager",
+     "reason": "The stay cost {record.amount_paid} AED, above the {policy.manager_above_amount} AED limit."},
+    {"when": {"record": "complaints_last_year", "op": ">", "policy": "max_complaints_last_year"}, "action": "send_to_manager",
+     "reason": "{record.complaints_last_year} complaints in the last year; the limit is {policy.max_complaints_last_year}."},
+    {"when": {"fact": "told_staff_not_fixed", "is": "yes"}, "action": "discount",
+     "reason": "The problem is confirmed, and the guest told the staff but it was not fixed."}
+  ],
+  "default_action": "apologise",
+  "default_reason": "The problem is confirmed and nothing calls for more than an apology; a person checks.",
+  "goal": {"description": "Settle complaints so they stay settled.", "weights": {"resolved": 1.0, "reopened": -1.0}}
+}

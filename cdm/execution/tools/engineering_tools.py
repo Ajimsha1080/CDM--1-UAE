@@ -379,7 +379,9 @@ class RunTestsTool(BaseTool):
         timeout = min(float(args.get("timeout_seconds", self.default_timeout)), 300.0)
 
         # Enforce sandbox container execution: refuse to run on host without container unless allow_host is True
-        docker_available = self.is_docker_available()
+        # allow_host is set by code only, never by a tool argument, and always means the host: which of the two ran the
+        # command used to depend on whether Docker answered within a second
+        docker_available = not self.allow_host and self.is_docker_available()
         if not docker_available and not self.allow_host:
             raise RuntimeError(
                 "Docker is unavailable: tests must run inside a sandbox container and never on the host."

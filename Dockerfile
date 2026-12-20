@@ -49,6 +49,8 @@ COPY --chown=cdmuser:cdmuser --from=builder /root/.local /home/cdmuser/.local
 ARG TEXT_ENCODER_DIR=/opt/text-encoders/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211
 COPY --chown=cdmuser:cdmuser --from=builder /build/text-encoder ${TEXT_ENCODER_DIR}
 ENV CDM_TEXT_ENCODER=${TEXT_ENCODER_DIR}
+# The networks read Emirati words as their formal Arabic ones (docs/ARABIC_LEARNING_CHECK.md). Set 0 to turn it off.
+ENV CDM_NETWORK_DIALECT_READING=1
 
 # Ensure path includes user site-packages
 ENV PATH=/home/cdmuser/.local/bin:$PATH \
@@ -64,6 +66,7 @@ COPY --chown=cdmuser:cdmuser cdm/ ./cdm/
 COPY --chown=cdmuser:cdmuser sdk/ ./sdk/
 COPY --chown=cdmuser:cdmuser api/ ./api/
 COPY --chown=cdmuser:cdmuser scripts/docker_entrypoint.py ./scripts/docker_entrypoint.py
+COPY --chown=cdmuser:cdmuser scripts/backup.py ./scripts/backup.py
 
 ENV HF_HOME=/home/cdmuser/.cache/huggingface
 

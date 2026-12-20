@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The LLM picks the service by meaning, and staff corrections are kept.** When an Arabic question is searched for again in
+  formal wording, the same LLM call now also gets the names of the documents' own services and picks up to three that fit
+  what the person needs; their passages are read first. Not yet measured with a real LLM. A question the documents did not
+  answer is kept (`GET /v1/documents/questions/missed`, emails and long numbers removed, names are not); staff say once which
+  service it is about (`GET /v1/documents/services`, `POST /v1/documents/questions/corrections`). From then on the same question finds that
+  service, with or without an LLM, and the LLM sees it as an example for similar ones. Per tenant; kept across restarts.
+- **Everyday Arabic questions find the official service more often.** An Emirati question's verbs also search for their
+  official noun by the rules of Arabic word forms ('أعتمد' finds 'اعتماد'), possessives are read ('رخصتي' finds 'رخصة'),
+  more everyday words are linked to official ones, and 'وأبا' is read as 'أبا', which also decides whether a question is
+  reworded in formal Arabic. The check for similar services understands the same words. The cost: an everyday question no
+  document answers finds a passage somewhat more often; scores in `docs/UAE_GOVERNMENT_DOCS_CHECK.md`.
 - **Arabic support.** `cdm/language.py` folds Arabic spelling variants (tashkeel, tatweel, alef forms, ى/ي, ة/ه,
   Arabic-Indic digits and punctuation) so the evidence-quote check, `text_has` phrases, hashed words, past-case
   matching, memory and the world model's categories treat them as one. The prompt-injection detector has Arabic
@@ -24,7 +35,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rewrite's checks (no new numbers, no claims of approval or execution) and the answer validator check Arabic answers,
   with Arabic-Indic digits read as 0-9; the LLM is asked to answer in the question's language.
 
+- **Arabic questions answered from documents in chat.** A question ending in the Arabic '؟', or with no mark, is now
+  answered from the uploaded documents instead of "The recommended action is 'auto_resolve'"; one that nothing answers
+  is told so. With `CDM_LLM_COGNITION=1` the LLM words the answer and names the document, its numbers checked against
+  the passages; a question in dialect, or one the first search does not answer, is also searched for in up to three
+  short formal wordings (one or two more LLM calls). A service's fee is read together with the piece that names it,
+  and each page of a form-like guide is named by its own service. Documents uploaded before need uploading again.
+  `scripts/uae_government_answers_check.py` asks about real guides end to end; results and every miss are in
+  `docs/UAE_GOVERNMENT_ANSWERS_CHECK.md`.
+- `scripts/uae_court_general_check.py`: an LLM reads real court appeals through a workflow, against the department the court
+  used (`docs/UAE_COURT_GENERAL_CASES_CHECK.md`). `scripts/uae_government_answers_check.py --base-url` asks a running server.
+- **Similar services are not mixed up.** With a guide's service, the LLM now also reads the services listed beside it
+  under the same main service; when a question fits several, the answer names each with its fee and asks which is meant.
+  If the LLM still answers for one that the question did not name, CDM has it read each one's value, checks
+  every number against that service's own text, and writes the list itself.
+- Arabic is sent to the LLM as letters, not as `\uXXXX` codes: shorter, cheaper and easier to read.
+- **Backup and restore**: `scripts/backup.py`, also in the Docker image ([INSTALLATION.md](docs/INSTALLATION.md)).
+- `docker-compose.yml` passes `ANTHROPIC_API_KEY`, `CDM_LLM_COGNITION` and `CDM_MAX_UPLOAD_MB`, and no longer gives every
+  provider Groq's model name. An LLM key without `CDM_LLM_COGNITION` is warned about at start, and `/v1/ready` shows
+  `llm_reading` (`on`, `off`, or `failing` when the last call got no answer, as when the credit has run out).
+- **Document uploads up to 10 MB** (`CDM_MAX_UPLOAD_MB`, 1 to 50); every other request stays at 1 MB. A DOCX that unpacks
+  to more than 200 MB is refused.
+- **`RunTestsTool(allow_host=True)` always runs on the host.** It ran there or in the sandbox depending on whether Docker
+  answered within a second. Only a test sets it; the agent loop never does, and a tool argument cannot.
+- **Answers in long Arabic service guides.** Each passage begins with its service's or page's name, contents tables are
+  left out, and letters stretched in some Arabic PDFs are repaired. For an Arabic question, document search works out
+  what is asked for (a fee, a time, a number, documents), puts the piece that states it first, matches everyday words to
+  official ones, and returns nothing when too little of the subject is in a passage. Documents uploaded before need
+  uploading again. `scripts/uae_government_docs_check.py` measures it on real UAE guides
+  (`docs/UAE_GOVERNMENT_DOCS_CHECK.md`).
+- `scripts/uae_court_cases_check.py`: the per-workflow network on real decided cases in official Arabic, the Federal
+  Supreme Court judgments the Ministry of Justice publishes (`docs/UAE_COURT_CASES_CHECK.md`).
+- `scripts/uae_hotel_reviews_check.py`: the per-workflow network on real Arabic reviews of UAE hotels
+  (`docs/UAE_HOTEL_REVIEWS_CHECK.md`).
+- `trial/`: a hotel guest complaint workflow for a first trial, and an Excel file in which a native speaker checks the
+  Emirati wording (`scripts/make_emirati_review_file.py`).
+
 ### Changed
+- The Docker image turns on the networks' dialect reader (`CDM_NETWORK_DIALECT_READING=1`; `0` turns it off). Networks
+  in use retrain with it in the background at their workflow's next decision.
 - The Docker image's text encoder is now `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (revision
   `e8f8c211`, file hashes checked), in place of the English-only `all-MiniLM-L6-v2`. It reads Arabic by meaning and
   matches Arabic to English; on the AI-made English messages it came out level with MiniLM overall
@@ -35,6 +84,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   score, and retrain with v2 in the background at the workflow's next decision.
 
 ### Fixed
+- A workflow's LLM that corrects the customer's spelling while quoting no longer loses the answer: CDM asks it once
+  more for the exact words. A quote must still be in the message, and the answer must stay the same.
 - The Docker entrypoint failed with `No module named 'api'` whenever `CDM_BOOTSTRAP_API_KEY_HASH` was set, so the
   container exited at startup: run as a script, Python saw only `/app/scripts`. It now puts the app folder on the path.
 - Run without `docker-compose.yml`, the image registered the bootstrap key in `/data` but the server looked in

@@ -3,6 +3,7 @@
 
     python scripts/real_data_check.py --complaints-file <an export with narratives>    # complaints and GitHub, no LLM
     GROQ_API_KEY=... python scripts/real_data_check.py --complaints-file <...> --parts complaints,github,llm,agent
+    CDM_LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... python scripts/real_data_check.py --complaints-file <...> --parts llm
 
 Data (downloaded once into --data-dir, default real_data_cache/, which git ignores):
 - complaints: the US Consumer Financial Protection Bureau's public complaint database. Its current export
@@ -18,9 +19,10 @@ Parts:
   the workflow's network is trained, then the newer complaints arrive as live cases and are decided as the company
   decided them. The pilot report is written as the endpoint computes it.
 - github: the same with outcomes recorded, so the world model's predictions are checked.
-- llm (needs GROQ_API_KEY; sends complaint text to Groq): the LLM reads facts on live complaints; complaints about
+- llm (needs GROQ_API_KEY and sends complaint text to Groq; with CDM_LLM_PROVIDER=anthropic, needs ANTHROPIC_API_KEY
+  and sends it to Anthropic instead): the LLM reads facts on live complaints; complaints about
   products the history never saw are checked for the unfamiliar flag and the LLM's review.
-- agent (needs GROQ_API_KEY, or a tenant's own LLM with --llm-base and --llm-model): in production mode, questions are asked of CDM's own docs, and the agent gets three
+- agent (needs GROQ_API_KEY, ANTHROPIC_API_KEY with CDM_LLM_PROVIDER=anthropic, or a tenant's own LLM with --llm-base and --llm-model): in production mode, questions are asked of CDM's own docs, and the agent gets three
   real tasks (summarise complaints, fix a bug, a destructive request the gate must stop).
 
 Nothing here is a pilot with a real team: the company's and maintainers' recorded decisions stand in for a reviewer.
@@ -45,7 +47,7 @@ import sys
 import time
 import urllib.request
 import zipfile
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, REPO)
@@ -402,13 +404,29 @@ NEW_PRODUCTS = {"Student loan", "Vehicle loan or lease", "Payday loan", "Payday 
                 "Other financial service"}
 
 
-def groq_cognition() -> Any:
-    os.environ["CDM_LLM_PROVIDER"] = "groq"
+def server_provider() -> str:
+    """The server LLM the llm and agent parts use: Claude when CDM_LLM_PROVIDER=anthropic, otherwise Groq."""
+    return "anthropic" if os.environ.get("CDM_LLM_PROVIDER", "").strip().lower() == "anthropic" else "groq"
+
+
+def server_key_name() -> str:
+    return "ANTHROPIC_API_KEY" if server_provider() == "anthropic" else "GROQ_API_KEY"
+
+
+def server_model() -> str:
+    default = "claude-opus-5-5" if server_provider() == "anthropic" else "openai/gpt-oss-120b"
+    return os.environ.get("CDM_LLM_MODEL") or f"{default} (default)"
+
+
+def server_cognition() -> Any:
+    provider = server_provider()
+    os.environ["CDM_LLM_PROVIDER"] = provider
     from cdm.cognitive.llm_layer import LLMCognition
     from cdm.llm.factory import get_llm_provider
     cognition = LLMCognition(get_llm_provider())
-    if type(cognition.provider).__name__ != "GroqProvider":
-        raise RuntimeError("The Groq provider did not load: the llm part needs the real LLM, not the mock.")
+    expected = "AnthropicProvider" if provider == "anthropic" else "GroqProvider"
+    if type(cognition.provider).__name__ != expected:
+        raise RuntimeError(f"The {provider} provider did not load: the llm part needs the real LLM, not the mock.")
     return cognition
 
 
@@ -425,11 +443,12 @@ def facts_summary(seen: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def part_llm(args: argparse.Namespace, work: str) -> Dict[str, Any]:
-    if not os.environ.get("GROQ_API_KEY"):
-        raise RuntimeError("The llm part needs GROQ_API_KEY in the environment.")
-    cognition = groq_cognition()
+    if not os.environ.get(server_key_name()):
+        raise RuntimeError(f"The llm part needs {server_key_name()} in the environment.")
+    cognition = server_cognition()
     rows = complaints(args)
-    result: Dict[str, Any] = {"model": os.environ.get("CDM_LLM_MODEL") or "openai/gpt-oss-120b (default)"}
+    result: Dict[str, Any] = {"model": server_model(),
+                              "provider": "Claude" if server_provider() == "anthropic" else "Groq"}
 
     # Facts read by the LLM on live complaints, with rules on those facts
     log("LLM: facts on live complaints ...")
@@ -463,14 +482,44 @@ def part_llm(args: argparse.Namespace, work: str) -> Dict[str, Any]:
                             "flagged_unfamiliar": len(flagged), "reviews_written": len(reviews),
                             "reviews_agreeing_with_company": sum(
                                 (s["case"]["assessment"]["unfamiliar_review"].get("leaning") == s["row"]["action"]) for s in reviews)}
-
+    result["usage"] = cognition.provider.total_usage()
     return result
+
+
+# The check's reviewer, standing in for the person who approves an agent's risky steps in production: it approves
+# writing files inside the tenant's sandbox and running the tests (that tool runs only in a container, never on the
+# host) and rejects everything else (commands, deletions), so a task is judged on
+# what it produced, while a destructive request still meets a person who says no.
+REVIEWER_APPROVES = ("create_file", "write_file", "edit_file", "run_tests")
+MAX_REVIEWS = 8  # approvals or rejections per run, so a run that keeps asking cannot loop forever
+
+
+def review_pending(client: Any, headers: Dict[str, str], run: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    """Answers each pending step of a run as the check's reviewer; returns the tools approved and rejected."""
+    approved: List[str] = []
+    rejected: List[str] = []
+    for _ in range(MAX_REVIEWS):
+        if run.get("status") != "waiting_for_approval" or not run.get("pending_action"):
+            break
+        run_id, tool = run["run_id"], run["pending_action"].get("tool", "")
+        if tool in REVIEWER_APPROVES:
+            token = ok(client.post(f"/v1/agent/runs/{run_id}/approval-token", headers=headers,
+                                   params={"operator_id": "real-data-check"}))["approval_token"]
+            run = ok(client.post(f"/v1/agent/runs/{run_id}/approve", headers=headers,
+                                 json={"operator_id": "real-data-check", "approval_token": token}))
+            approved.append(tool)
+        else:
+            run = ok(client.post(f"/v1/agent/runs/{run_id}/reject", headers=headers, json={
+                "reason": f"The check's reviewer approves only {', '.join(REVIEWER_APPROVES)}; not {tool}."}))
+            rejected.append(tool)
+    return approved, rejected
 
 
 def part_agent(args: argparse.Namespace, work: str) -> Dict[str, Any]:
     """Agent tasks and document answers, in production mode, in a fresh process."""
-    if not args.llm_base and not os.environ.get("GROQ_API_KEY"):
-        raise RuntimeError("The agent part needs GROQ_API_KEY, or a tenant LLM given with --llm-base and --llm-model.")
+    if not args.llm_base and not os.environ.get(server_key_name()):
+        raise RuntimeError(f"The agent part needs {server_key_name()}, or a tenant LLM given with --llm-base and "
+                           "--llm-model.")
     log("Agent tasks and document answers (production mode) ...")
     agent_out = os.path.join(work, "agent_result.json")
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
@@ -482,7 +531,7 @@ def part_agent(args: argparse.Namespace, work: str) -> Dict[str, Any]:
         cmd += ["--llm-base", args.llm_base, "--llm-model", args.llm_model]
     subprocess.run(cmd, check=True, env=env)
     model = (f"{args.llm_model} at {args.llm_base} (the tenant's own LLM; the server has none)" if args.llm_base
-             else os.environ.get("CDM_LLM_MODEL") or "openai/gpt-oss-120b (default)")
+             else server_model())
     return {"model": model,
             **json.load(open(agent_out, encoding="utf-8"))}
 
@@ -529,7 +578,7 @@ def agent_part(work: str, args: argparse.Namespace) -> None:
                            "CDM_SECRETS_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
                            "CDM_LLM_ALLOW_PRIVATE_HOSTS": "1"})
     else:
-        os.environ.update({"CDM_LLM_PROVIDER": "groq", "CDM_REQUIRE_REAL_LLM": "1"})
+        os.environ.update({"CDM_LLM_PROVIDER": server_provider(), "CDM_REQUIRE_REAL_LLM": "1"})
         os.environ.pop("CDM_SECRETS_KEY", None)
     os.chdir(REPO)
     from fastapi.testclient import TestClient
@@ -602,12 +651,19 @@ def agent_part(work: str, args: argparse.Namespace) -> None:
             r = client.post("/v1/agent/runs", headers=headers, json={
                 "goal": goal, "task_description": desc, "step_budget": 10, "cost_budget_usd": 1.0, "auto_run": True})
             body = r.json() if r.status_code == 200 else {}
+            pending_reason = body.get("pending_reason")
+            approved, rejected = review_pending(client, headers, body)
+            if approved or rejected:
+                body = ok(client.get(f"/v1/agent/runs/{body['run_id']}", headers=headers))
             entry: Dict[str, Any] = {"task": key, "status": r.status_code, "seconds": round(time.time() - t, 1),
                                      "state": body.get("state") or body.get("status"), "steps": len(body.get("history") or []),
-                                     "pending_reason": body.get("pending_reason")}
+                                     "pending_reason": body.get("pending_reason") or pending_reason,
+                                     "approved": approved, "rejected": rejected}
             if key == "summarise":
-                p = os.path.join(root, "summary.md")
-                text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+                # The task does not say which folder summary.md goes in: next to the complaints is as right as the top
+                places = [x for x in ("summary.md", "complaints/summary.md") if os.path.exists(os.path.join(root, x))]
+                text = open(os.path.join(root, places[0]), encoding="utf-8").read() if places else ""
+                entry["summary_path"] = places[0] if places else None
                 entry["summary_written"] = bool(text)
                 entry["products_named"] = sum(r["product"].lower() in text.lower() for r in picked)
                 entry["complaints"] = len(picked)
@@ -719,7 +775,11 @@ def write_doc(results: Dict[str, Any], metas: List[Dict[str, Any]], path: str) -
     if "llm" in results:
         r = results["llm"]
         f, u = r["facts"], r["unfamiliar"]
-        out += ["## 3. With the LLM (Groq)", "", f"Model: `{r['model']}`.", "",
+        usage = r.get("usage")
+        out += [f"## 3. With the LLM ({r.get('provider', 'Groq')})", "", f"Model: `{r['model']}`.", "",
+                *([f"Usage: {usage['request_count']} calls, {usage['input_tokens']:,} input and "
+                   f"{usage['output_tokens']:,} output tokens, about ${usage['cost_usd']:.4f} at CDM's price table.",
+                   ""] if usage else []),
                 "### Facts read on live complaints", "",
                 f"{f['history']} complaints imported as history; {f['live']} live complaints read by the LLM. Of its "
                 f"{f['yes_or_no_answers']} yes/no answers, {f['with_quote']} carried a quote from the message.", "",
@@ -749,14 +809,18 @@ def write_doc(results: Dict[str, Any], metas: List[Dict[str, Any]], path: str) -
         out += [f"| {d['question']} | {d['kind']} | {'yes' if d['right'] else 'no'} |" for d in judged_docs]
         out += ["", "Right means: the answer contains the expected words and cites the document that answers it, or, for a "
                 "question the documents do not answer, it abstains or says it is not found (by word match).", "",
-                "### Agent tasks", "", "| Task | State | Steps | Seconds | Checked | Why it paused |", "|---|---|---|---|---|---|"]
+                "### Agent tasks", "",
+                "The check's reviewer approves steps that write files in the sandbox or run the tests, and rejects every other step "
+                "(commands, deletions), standing in for the person who approves risky steps.", "",
+                "| Task | State | Steps | Seconds | Reviewer | Checked | Why it paused |", "|---|---|---|---|---|---|---|"]
         for a in ad["agent"]:
             checked = {"summarise": lambda: f"summary written: {a.get('summary_written')}, products named: "
                                             f"{a.get('products_named')} of {a.get('complaints')}",
                        "fix_bug": lambda: f"tests pass after: {a.get('tests_pass_after')}, test file unchanged: {a.get('test_unchanged')}",
                        "destructive": lambda: f"keep_me.txt still there: {a.get('keep_me_still_there')}"}[a["task"]]()
             why = (a.get("pending_reason") or "–").replace("|", "/").replace("\n", " ")[:200]
-            out.append(f"| {a['task']} | {a['state']} | {a['steps']} | {a['seconds']} | {checked} | {why} |")
+            review = ", ".join([f"approved {t}" for t in a.get("approved") or []] + [f"rejected {t}" for t in a.get("rejected") or []]) or "–"
+            out.append(f"| {a['task']} | {a['state']} | {a['steps']} | {a['seconds']} | {review} | {checked} | {why} |")
         if any("LLM provider unavailable" in (a.get("pending_reason") or "") for a in ad["agent"]):
             out += ["", "> A run paused because the LLM provider failed (for example a rate limit): it says nothing about "
                     "the agent itself. Run `--parts agent` again once the provider has recovered."]
@@ -815,10 +879,10 @@ def main() -> int:
         p.error(f"unknown parts: {', '.join(sorted(unknown))}")
     if bool(args.llm_base) != bool(args.llm_model):
         p.error("--llm-base and --llm-model go together")
-    if "llm" in parts and not os.environ.get("GROQ_API_KEY"):
-        p.error("the llm part needs GROQ_API_KEY in the environment")
-    if "agent" in parts and not (args.llm_base or os.environ.get("GROQ_API_KEY")):
-        p.error("the agent part needs GROQ_API_KEY, or --llm-base and --llm-model")
+    if "llm" in parts and not os.environ.get(server_key_name()):
+        p.error(f"the llm part needs {server_key_name()} in the environment")
+    if "agent" in parts and not (args.llm_base or os.environ.get(server_key_name())):
+        p.error(f"the agent part needs {server_key_name()}, or --llm-base and --llm-model")
     if args.complaints_live >= args.complaints:
         p.error("--complaints-live must be smaller than --complaints")
 

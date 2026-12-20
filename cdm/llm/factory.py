@@ -1,4 +1,4 @@
-"""Factory for the server's own Layer 1 LLM: Groq, the offline mock, or none (every tenant brings its own)."""
+"""Factory for the server's own Layer 1 LLM: Groq, Claude, the offline mock, or none (every tenant brings its own)."""
 
 import logging
 import os
@@ -10,7 +10,7 @@ from cdm.llm.local_provider import MockLLMProvider, NoLLMProvider
 
 logger = logging.getLogger("cdm.llm")
 
-PROVIDERS = ("groq", "mock", "none")
+PROVIDERS = ("groq", "anthropic", "mock", "none")
 
 
 def get_llm_provider(config: Optional[LLMProviderConfig] = None) -> BaseLLMProvider:
@@ -29,6 +29,15 @@ def get_llm_provider(config: Optional[LLMProviderConfig] = None) -> BaseLLMProvi
         return MockLLMProvider(cfg)
     if provider_type == "none":
         return NoLLMProvider(cfg)
+    if provider_type == "anthropic":
+        from cdm.llm.anthropic_provider import DEFAULT_CLAUDE_MODEL, AnthropicProvider
+
+        if config is None and not os.environ.get("CDM_LLM_MODEL"):
+            cfg.model_name = DEFAULT_CLAUDE_MODEL
+        # Chosen by name, so a missing key is an error, never a quiet switch to the mock
+        if not (cfg.api_key or os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+            raise RuntimeError("CDM_LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) set.")
+        return AnthropicProvider(cfg)
 
     if not (cfg.api_key or os.environ.get("GROQ_API_KEY")):
         if os.environ.get("CDM_REQUIRE_REAL_LLM", "").strip().lower() in ("1", "true", "yes"):

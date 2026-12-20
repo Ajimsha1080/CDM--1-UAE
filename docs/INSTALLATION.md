@@ -95,6 +95,13 @@ shows `model.text_encoder`: the model, or why it did not load (the server then k
 A network records the encoder it was trained with, so after you change encoder, each workflow's network is retrained
 (in the background, once an approver has trained it).
 
+For Emirati customers, `CDM_NETWORK_DIALECT_READING=1` gives the per-workflow networks a dialect reader: the encoder
+reads each message with its Emirati words put in formal Arabic (`cdm/language.py` `emirati_to_formal`), next to the
+message's own words. It needs a text encoder; like the encoder, it is on in the Docker image (set it to `0` to turn it
+off) and off outside Docker unless set. Turned on, each network retrains with it at its
+next decided case, and the network in use keeps scoring until then. [ARABIC_LEARNING_CHECK.md](ARABIC_LEARNING_CHECK.md)
+measures it on made-up cases; check it on your own reviewed cases before relying on it.
+
 Which encoder is best depends on the domain and the language. On AI-made English messages of three domains
 ([TEXT_ENCODERS.md](TEXT_ENCODERS.md)) the multilingual encoder and MiniLM came out level overall, each ahead in some
 domains, and ModernBERT-base (149M, about ten times slower than MiniLM) led on access requests. On Arabic, only the
@@ -119,6 +126,7 @@ Workflows and agent runs use a tenant's own LLM, or the server's (`GROQ_API_KEY`
 
 ```bash
 export CDM_LLM_COGNITION=1   # the LLM reads questions and phrases answers from the documents found
+export CDM_MAX_UPLOAD_MB=10   # largest document upload, 1 to 50 (default 10)
 ```
 
 Without it, an answer quotes the most relevant passage of the tenant's documents as it is, or says nothing was found.
@@ -165,3 +173,30 @@ curl -s http://localhost:8000/v1/health
 # Readiness probe
 curl -s http://localhost:8000/v1/ready
 ```
+
+## Backup and restore
+
+`scripts/backup.py` copies everything CDM saves (cases, decisions, keys, documents, networks, the audit trail) into one
+zip, while CDM runs. Make one every day and keep it on another computer or disk.
+
+```bash
+# Docker (docker-compose.yml)
+docker exec cdm-1-api python scripts/backup.py backup --out /tmp/cdm-backup.zip
+docker cp cdm-1-api:/tmp/cdm-backup.zip ./cdm-backup-$(date +%F).zip
+docker exec cdm-1-api rm /tmp/cdm-backup.zip
+
+# Docker: restore into an EMPTY data volume (a new server, or after the old volume is gone), then start CDM
+docker compose run --rm --no-deps -T --entrypoint sh cdm-api \
+  -c "cat > /tmp/b.zip && python scripts/backup.py restore /tmp/b.zip --to /data" < cdm-backup.zip
+docker compose up -d
+
+# Without Docker
+python scripts/backup.py backup --data-dir experiments --out cdm-backup.zip
+
+# Restore into a new folder (every file is checked), then start CDM with CDM_DATA_DIR set to it
+python scripts/backup.py restore cdm-backup.zip --to restored-data
+```
+
+The zip is **not encrypted** and holds customers' messages: keep it private. `CDM_HMAC_SECRET` and `CDM_SECRETS_KEY` are not
+in it; keep them separately, or the audit trail and tenants' LLM keys cannot be read after a restore. A case erased after a
+backup was made is still in that backup.

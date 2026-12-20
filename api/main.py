@@ -40,6 +40,7 @@ from cdm.agent.loop import AgentControlLoop, AgentStore
 from api.auth import PersistentApiKeyManager
 from api.metering import DurableUsageMeter
 from cdm.context.session_manager import SessionManager
+from cdm.retrieval.question_store import QuestionStore
 from cdm.retrieval.document_extractor import TenantDocumentManager
 from cdm.security.approval import ActionApproval
 from cdm.config.env import get_env, is_production_env, get_cors_origins
@@ -66,6 +67,7 @@ TENANT_LLMS = TenantLLMStore(TENANT_LLM_DB_PATH)  # a malformed CDM_SECRETS_KEY 
 
 SESSION_MANAGER = SessionManager(db_path=MEMORY_DB_PATH)
 DOCUMENT_MANAGER = TenantDocumentManager(db_path=MEMORY_DB_PATH)
+QUESTION_STORE = QuestionStore(db_path=MEMORY_DB_PATH)
 
 security = HTTPBearer(auto_error=False)
 
@@ -411,6 +413,9 @@ async def lifespan(app: FastAPI):
         # Uploaded documents live in SQLite; rebuild the in-memory search index from them.
         for doc_tenant, doc_dict in DOCUMENT_MANAGER.iter_indexable_documents():
             runtime_cognitive_engine.answer_synthesizer.doc_retriever.index_document(doc_dict, tenant_id=doc_tenant)
+        for owner in {c["tenant_id"] for c in QUESTION_STORE.corrections()}:
+            _teach_corrections(owner)
+        runtime_cognitive_engine.question_store = QUESTION_STORE
         runtime_agent_loop = AgentControlLoop(
             cognitive_engine=runtime_cognitive_engine,
             store=AgentStore(AGENT_DB_PATH),
@@ -470,18 +475,38 @@ app.add_middleware(
 MAX_REQUEST_BODY_BYTES = 1048576  # 1 MB
 
 
+def _upload_limit_mb() -> int:
+    """The largest document that can be uploaded, in MB: CDM_MAX_UPLOAD_MB, 1 to 50 (default 10)."""
+    try:
+        wanted = int(os.environ.get("CDM_MAX_UPLOAD_MB", "10"))
+    except ValueError:
+        raise RuntimeError("CDM_MAX_UPLOAD_MB must be a whole number of megabytes, 1 to 50.")
+    if not 1 <= wanted <= 50:
+        raise RuntimeError("CDM_MAX_UPLOAD_MB must be 1 to 50.")
+    return wanted
+
+
+MAX_UPLOAD_MB = _upload_limit_mb()
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1048576
+UPLOAD_PATH = "/v1/documents/upload"
+
+
 @app.middleware("http")
 async def limit_request_body_size(request: Request, call_next):
-    """Enforces global maximum request body size (1 MB) for standard and streamed requests."""
+    """Enforces the maximum request body size for standard and streamed requests: 1 MB, more for a document upload."""
+    # The form around an uploaded file takes a little room of its own; the file itself is measured by the endpoint
+    uploading = request.url.path == UPLOAD_PATH
+    limit = MAX_UPLOAD_BYTES + 65536 if uploading else MAX_REQUEST_BODY_BYTES
+    limit_mb = MAX_UPLOAD_MB if uploading else 1
     content_length = request.headers.get("content-length")
     if content_length:
         try:
-            if int(content_length) > MAX_REQUEST_BODY_BYTES:
+            if int(content_length) > limit:
                 return JSONResponse(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                     content={
                         "error": "PayloadTooLarge",
-                        "detail": f"Request payload exceeds maximum allowed size of {MAX_REQUEST_BODY_BYTES} bytes (1 MB).",
+                        "detail": f"Request payload exceeds maximum allowed size of {limit} bytes ({limit_mb} MB).",
                     },
                 )
         except ValueError:
@@ -497,10 +522,10 @@ async def limit_request_body_size(request: Request, call_next):
         if message.get("type") == "http.request":
             body = message.get("body", b"")
             bytes_received += len(body)
-            if bytes_received > MAX_REQUEST_BODY_BYTES:
+            if bytes_received > limit:
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail=f"Streamed payload exceeds maximum allowed size of {MAX_REQUEST_BODY_BYTES} bytes (1 MB).",
+                    detail=f"Streamed payload exceeds maximum allowed size of {limit} bytes ({limit_mb} MB).",
                 )
         return message
 
@@ -597,7 +622,15 @@ def readiness_check():
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Engine not ready: {model_load_error or 'Initializing'}",
         )
-    return {"status": "ready", "decision_core": "rules", "timestamp": time.time()}
+    llm = getattr(runtime_cognitive_engine, "llm_cognition", None)
+    return {
+        "status": "ready",
+        "decision_core": "rules",
+        # Whether the server's own LLM reads messages. Off with a key but without CDM_LLM_COGNITION; failing when its last
+        # call gave no answer (no credit left, for one). Both were silent: people only saw poorer answers
+        "llm_reading": "off" if llm is None else "failing" if getattr(llm, "failing", False) else "on",
+        "timestamp": time.time(),
+    }
 
 
 @app.get("/v1/version")
@@ -1812,7 +1845,7 @@ class DocumentSearchHit(BaseModel):
     retrieval_timestamp: float
 
 
-@app.post("/v1/documents/upload", response_model=DocumentUploadResponse)
+@app.post(UPLOAD_PATH, response_model=DocumentUploadResponse)
 async def upload_document(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
@@ -1821,11 +1854,11 @@ async def upload_document(
     tenant: Dict[str, str] = Depends(authenticate_and_rate_limit),
 ):
     """Uploads and extracts text from PDF, DOCX, or TXT files, indexing chunks with tenant isolation."""
-    contents = await file.read(MAX_REQUEST_BODY_BYTES + 1)
-    if len(contents) > MAX_REQUEST_BODY_BYTES:
+    contents = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(contents) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="Uploaded document exceeds maximum allowed size of 1 MB.",
+            detail=f"Uploaded document exceeds maximum allowed size of {MAX_UPLOAD_MB} MB.",
         )
 
     try:
@@ -1864,6 +1897,66 @@ def list_documents(
     """Lists all uploaded enterprise documents for the authenticated tenant."""
     docs = DOCUMENT_MANAGER.list_documents(tenant_id=tenant["tenant_id"])
     return [DocumentUploadResponse(**d.model_dump()) for d in docs]
+
+
+class QuestionCorrection(BaseModel):
+    question: str = Field(..., min_length=1, max_length=500)
+    doc_id: str = Field(..., min_length=1, max_length=256)
+    service: str = Field(..., min_length=1, max_length=160, description="A name as GET /v1/documents/services gives it")
+
+
+def _document_search() -> Any:
+    if runtime_cognitive_engine is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Document retrieval engine not initialized.")
+    return runtime_cognitive_engine.answer_synthesizer.doc_retriever
+
+
+def _teach_corrections(tenant_id: str) -> None:
+    """Puts the tenant's saved corrections into the running search."""
+    _document_search().correct_questions(tenant_id, QUESTION_STORE.corrections(tenant_id))
+
+
+@app.get("/v1/documents/services")
+def list_document_services(tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """The services (named sections) of the tenant's own documents, to choose from when correcting a question."""
+    docs = _document_search()
+    return [{"doc_id": d, "service": s, "name": docs.plain_name(s)} for d, s in docs.service_names(tenant["tenant_id"])]
+
+
+@app.get("/v1/documents/questions/missed")
+def list_missed_questions(tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """Questions the tenant's documents did not answer, the most asked first. Emails and long numbers are removed."""
+    return QUESTION_STORE.missed(tenant["tenant_id"])
+
+
+@app.get("/v1/documents/questions/corrections")
+def list_question_corrections(tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """What staff said each question is about. works: the service is still in the documents and the question finds it."""
+    docs, owner = _document_search(), tenant["tenant_id"]
+    return [{**{k: v for k, v in c.items() if k != "tenant_id"},
+             "works": any(p.content.split("\n", 1)[0] == c["service"] for p in docs.retrieve(c["question"], tenant_id=owner))}
+            for c in QUESTION_STORE.corrections(owner)]
+
+
+@app.post("/v1/documents/questions/corrections")
+def correct_question(req: QuestionCorrection, tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """Says which service a question is about. The same question finds it from now on."""
+    owner = tenant["tenant_id"]
+    if not _document_search().service_passages(req.question, req.doc_id, req.service, owner):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No document of yours has that service.")
+    saved = QUESTION_STORE.correct(owner, req.question, req.doc_id, req.service, by=str(tenant.get("key_id", "unknown")))
+    _teach_corrections(owner)
+    return saved
+
+
+@app.delete("/v1/documents/questions")
+def forget_question(question: str = Query(..., min_length=1, max_length=500),
+                    tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """Removes a question from the missed list and the corrections."""
+    if not QUESTION_STORE.forget(tenant["tenant_id"], question):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such question.")
+    _teach_corrections(tenant["tenant_id"])
+    return {"deleted": True}
 
 
 @app.get("/v1/documents/{doc_id}")

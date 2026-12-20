@@ -4,18 +4,156 @@ knowledge indexing with full cryptographic citation provenance.
 """
 
 from typing import Dict, List, Optional, Any, Tuple
+import itertools
+from collections import Counter
 import os
 import io
+import zipfile
+import re
 import time
 import hashlib
 import sqlite3
 import threading
 import logging
 from pydantic import BaseModel, Field
-from cdm.language import decode_text
+from cdm.language import WORD, decode_text
 from cdm.paths import data_path
 
 logger = logging.getLogger("cdm.retrieval.extractor")
+
+
+# Lines that name the section they open: a service in a government service guide, a Markdown heading, an article
+_HEADINGS = [re.compile(p, re.IGNORECASE) for p in (
+    r"^#{1,6}\s+(\S.*)$",
+    r"^((?:section|chapter|article|appendix)\s+[\divx]+\b.{0,100})$",
+    r"^service\s+name\s*:?\s*(\S.*)$",
+    r"^اسم الخدمة\s*:?\s*(\S.*)$",
+    r"^(?:الخدمة الرئيسية|الخدمة الفرعية)\s*:\s*(\S.*)$",  # without the colon, also the header of a table
+    r"^الخدمة\s*:\s*(\S.*?)\s+اسم$",  # how 'اسم الخدمة: ...' comes out of some right-to-left PDFs
+    r"^((?:المادة|مادة|الباب|الفصل)\s*\(?\s*[\d٠-٩]+.{0,100})$",
+)]
+# A form's own label, alone on its line where a cell wrapped: 'main service name' names no service. Read as a heading, it
+# became the name of every page after it, and a fee no longer said which service it was for
+_LABEL_ONLY = re.compile(r"^(?:الرئيسية|الفرعية|main|sub)\W*$", re.IGNORECASE)
+# A form that names its main service and its sub-service, each before its label as right-to-left tables come out
+_MAIN_SERVICE = re.compile(r"^(.*?)\s*اسم الخدمة الرئيسية$")
+_SUB_SERVICE = re.compile(r"^(.*?)\s*اسم الخدمة الفرعية$")
+_MAX_HEADING = 160
+_MAX_UNPACKED_BYTES = 200 * 1024 * 1024
+# A line of a table of contents: a title, dots, a page number (on either side, in right-to-left text)
+_CONTENTS_LINE = re.compile(r"\.{5,}\s*\d+\s*$|^\s*\d+\s.*\.{5,}\s*$")
+
+
+def _heading(line: str) -> Optional[str]:
+    line = " ".join(line.split())
+    for pattern in _HEADINGS:
+        m = pattern.match(line)
+        if m and not _LABEL_ONLY.match(m.group(1)):
+            return m.group(1).strip()[:_MAX_HEADING]
+    return None
+
+
+def _service_name(page: str) -> Optional[str]:
+    """The service a page's form is for, 'main: sub' when the two differ; None for a page that is no such form."""
+    main = sub = None
+    lines = [" ".join(line.split()) for line in page.split("\n")[:20] if line.strip()]
+    for i, line in enumerate(lines):
+        for kind in (_MAIN_SERVICE, _SUB_SERVICE):
+            m = kind.match(line)
+            if not m:
+                continue
+            found = m.group(1) or (lines[i - 1] if i else "")  # the label alone: its value is the line before
+            if found and not (_MAIN_SERVICE.match(found) or _SUB_SERVICE.match(found)):
+                if kind is _MAIN_SERVICE:
+                    main = main or found
+                else:
+                    sub = sub or found
+    if not sub:
+        return None
+    return (sub if not main or main == sub else f"{main}: {sub}")[:_MAX_HEADING]
+
+
+def _without_contents_table(text: str) -> str:
+    """The text without its table of contents: it names every section and answers nothing, so it was found first."""
+    lines = text.split("\n")
+    listed = [bool(_CONTENTS_LINE.search(line)) for line in lines]
+    if sum(listed) < 3 or all(listed):
+        return text
+    return "\n".join(line for line, drop in zip(lines, listed) if not drop)
+
+
+def _sections(text: str) -> List[Tuple[Optional[str], str]]:
+    """The text cut where a line names a section: (name, text with that line). No such line: one unnamed section."""
+    out: List[Tuple[Optional[str], List[str], bool]] = []
+    name, lines, has_body, fenced = None, [], False, False
+    for line in text.split("\n"):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        found = None if fenced else _heading(line)  # '# comment' in a code block is no heading
+        if found:
+            if has_body:
+                out.append((name, lines, True))
+                lines, has_body = [], False
+            name = found  # a heading right under another one: one section, named by the closer one
+        elif line.strip():
+            has_body = True
+        lines.append(line)
+    out.append((name, lines, has_body))
+    return [(n, "\n".join(ls)) for n, ls, _ in out if any(x.strip() for x in ls)]
+
+
+def _line_key(line: str) -> str:
+    """A line as compared across pages: page numbers differ, the rest of a running header does not."""
+    return " ".join(re.sub(r"\d+", " ", line).split())
+
+
+def _repeated_lines(text: str) -> set:
+    """Lines that stand on three pages (blocks of text) or more: running headers and the labels of a form."""
+    pages = Counter(key for block in text.split("\n\n") for key in {_line_key(line) for line in block.split("\n")} if key)
+    return {key for key, n in pages.items() if n >= 3}
+
+
+def _page_title(page: str, repeated: set) -> Optional[str]:
+    """What a page of a form-like document is about: the service its form names, else its first line that is neither a
+    header nor a form label."""
+    service = _service_name(page)
+    if service:
+        return service
+    for line in page.split("\n")[:15]:
+        key = _line_key(line)
+        if len(key) >= 5 and key not in repeated:
+            return " ".join(line.split())[:_MAX_HEADING]
+    return None
+
+
+def _repair_stretched_letters(text: str) -> str:
+    """Some Arabic PDFs store the stroke that stretches a word as the letter seen: 'خسسدمسسات' for 'خدمات', 'رسسسسوم'
+    for 'رسوم'. No Arabic word has three in a row, so only a text that has them is repaired. Whether a run hides a real
+    seen is settled by the spelling the document uses elsewhere; failing that, a run of two is left alone."""
+    if not re.search("س{3}", text):
+        return text
+    known = {w for w in WORD.findall(text) if "سس" not in w}
+    doubled = {w for w in WORD.findall(text) if "سس" in w and "سسس" not in w}
+
+    def repair(m: "re.Match") -> str:
+        word = m.group(0)
+        parts = re.split("(س{2,})", word)
+        runs = parts[1::2]
+        if not runs or len(runs) > 6:
+            return word
+        for fill in itertools.product(("س", ""), repeat=len(runs)):
+            candidate = "".join(a + b for a, b in itertools.zip_longest(parts[::2], fill, fillvalue=""))
+            if candidate in known:
+                return candidate
+        if "سسس" not in word:
+            return word
+        twice = re.sub("س{3,}", "سس", word)
+        if twice in doubled:
+            return twice
+        # Unknown word: after another letter of seen's shape the run is only the stroke
+        return re.sub("س{3,}", "س", re.sub("(?<=[شصض])س{3,}", "", word))
+
+    return WORD.sub(repair, text)
 
 
 class ExtractedChunk(BaseModel):
@@ -75,7 +213,7 @@ class DocumentExtractor:
             for idx, page in enumerate(reader.pages):
                 page_str = page.extract_text() or ""
                 pages_text.append(page_str.strip())
-            return "\n\n".join(pages_text)
+            return _repair_stretched_letters("\n\n".join(pages_text))
         except Exception as e:
             logger.error(f"PDF extraction error: {e}")
             raise ValueError(f"Failed to extract PDF content: {e}")
@@ -85,6 +223,9 @@ class DocumentExtractor:
         """Extracts text from DOCX bytes using python-docx."""
         try:
             import docx
+            with zipfile.ZipFile(io.BytesIO(file_bytes)) as packed:  # a small file can unpack to gigabytes
+                if sum(part.file_size for part in packed.infolist()) > _MAX_UNPACKED_BYTES:
+                    raise ValueError("the document is too large once unpacked")
             doc = docx.Document(io.BytesIO(file_bytes))
             paragraphs = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
             meta["paragraph_count"] = len(paragraphs)
@@ -100,11 +241,51 @@ class DocumentExtractor:
 
     @staticmethod
     def chunk_text(text: str, chunk_size: int = 500, overlap: int = 100) -> List[ExtractedChunk]:
-        """Splits extracted text into overlapping semantic chunks for vector and lexical indexing."""
+        """Splits extracted text into overlapping semantic chunks for vector and lexical indexing.
+
+        A chunk never mixes two named sections, and each begins with its section's name. Without it, a fee stood in
+        one chunk and the service it is for in another: asked what one TDRA service costs, the first passage found
+        was another service's fee."""
         if not text:
             return []
 
-        # Split along paragraph boundaries if possible
+        text = _without_contents_table(text)
+        sections = _sections(text)
+        named = sum(len(section) for name, section in sections if name) > len(text) / 2
+        # Pages of a guide whose sections have no name lines: a long page's pieces are named by the page's own title
+        repeated = set() if named else _repeated_lines(text)
+        chunks: List[str] = []
+        for name, section in sections:
+            blocks = [section]
+            if name is None and repeated:
+                blocks = [b for b in section.split("\n\n") if b.strip()]
+            for block in blocks:
+                title = name or (_page_title(block, repeated) if repeated and len(block) > chunk_size else None)
+                for piece in DocumentExtractor._split_section(block, chunk_size, overlap):
+                    chunks.append(piece if title is None or title in " ".join(piece.split()) else f"{title}\n{piece}")
+
+        if not chunks:
+            chunks = [text[:chunk_size]]
+
+        result: List[ExtractedChunk] = []
+        for idx, c in enumerate(chunks):
+            c_clean = c.strip()
+            c_hash = hashlib.sha256(c_clean.encode("utf-8")).hexdigest()
+            result.append(
+                ExtractedChunk(
+                    chunk_index=idx + 1,
+                    content=c_clean,
+                    char_count=len(c_clean),
+                    word_count=len(c_clean.split()),
+                    sha256=c_hash,
+                )
+            )
+
+        return result
+
+    @staticmethod
+    def _split_section(text: str, chunk_size: int, overlap: int) -> List[str]:
+        """One section's text in pieces of at most chunk_size characters, along paragraph boundaries if possible."""
         raw_paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
         chunks: List[str] = []
 
@@ -136,25 +317,7 @@ class DocumentExtractor:
 
         if current_buf:
             chunks.append(current_buf)
-
-        if not chunks:
-            chunks = [text[:chunk_size]]
-
-        result: List[ExtractedChunk] = []
-        for idx, c in enumerate(chunks):
-            c_clean = c.strip()
-            c_hash = hashlib.sha256(c_clean.encode("utf-8")).hexdigest()
-            result.append(
-                ExtractedChunk(
-                    chunk_index=idx + 1,
-                    content=c_clean,
-                    char_count=len(c_clean),
-                    word_count=len(c_clean.split()),
-                    sha256=c_hash,
-                )
-            )
-
-        return result
+        return chunks
 
 
 class TenantDocumentManager:

@@ -441,7 +441,7 @@ export default function MemoryExplorerPage() {
                 Ingest Enterprise Document Knowledge
               </h3>
               <p className="text-xs text-[#78716C] mt-1 max-w-md mx-auto">
-                Upload <strong>PDF, DOCX, TXT, MD, CSV, or JSON</strong> documents up to 1 MB. Files are automatically extracted, chunked, and indexed into CDM-1 tenant-isolated vector memory.
+                Upload <strong>PDF, DOCX, TXT, MD, CSV, or JSON</strong> documents up to 10 MB. Files are automatically extracted, chunked, and indexed into CDM-1 tenant-isolated vector memory.
               </p>
             </div>
 

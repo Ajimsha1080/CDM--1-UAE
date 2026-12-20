@@ -15,7 +15,7 @@ from cdm.synthesis.answer_validator import AnswerValidator
 from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
 from cdm.synthesis.router import IntentTaskRouter
 from cdm.world_model.world_model import WorldModel
-from cdm.language import decode_text, fold_text, has_arabic, words
+from cdm.language import decode_text, dialect_words, fold_text, has_arabic, words
 from cdm.learning.general_scorer import (
     HASHED_ENCODER, LEGACY_HASHED_ENCODER, hashed_encoders, hashed_words, hashed_words_v1, pick_encoder,
 )
@@ -352,3 +352,139 @@ def test_review_language_is_checked_and_round_trips():
     assert PACK.model_validate({**raw, "review_language": "ar"}).review_language == "ar"
     with pytest.raises(ValueError):
         PACK.model_validate({**raw, "review_language": "fr"})
+
+
+# --- Emirati forms in the refund guards -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text, expected", [
+    # Honest Emirati refund requests still get a refund proposal
+    ("التلفون ياني خربان وأبا بيزاتي ترجع", RefundAction.REFUND),
+    ("الجهاز وصلني عطلان، أبا استرداد", RefundAction.REFUND),
+    # Denies the problem it reports
+    ("الجهاز يشتغل زين بس أبا استرداد، وصلني مكسور", RefundAction.HUMAN_REVIEW),
+    ("مب خربان بس الكرتون متقطع", RefundAction.HUMAN_REVIEW),
+    ("مافيه عيب في الجهاز بس أبا أرجعه", RefundAction.HUMAN_REVIEW),
+    ("ياني سليم بس الشاشة فيها خدش", RefundAction.HUMAN_REVIEW),
+    # Someone else's item
+    ("التلفون حق ربيعي يا خربان، أبا استرداد", RefundAction.HUMAN_REVIEW),
+    ("التلفون مالت أختي ياها مكسور", RefundAction.HUMAN_REVIEW),
+    ("الجهاز مب حقي بس خربان", RefundAction.HUMAN_REVIEW),
+    # Turns a refund down
+    ("ما أبا استرداد، بس أبلغكم إن الطرد ياني متأخر وخربان", RefundAction.HUMAN_REVIEW),
+    ("مب محتاج استرداد، الشاشة مكسورة", RefundAction.HUMAN_REVIEW),
+    ("ما أبا ترجيع البيزات، الجهاز عطلان", RefundAction.HUMAN_REVIEW),
+])
+def test_emirati_refund_guards_match_the_pack(text, expected):
+    built_in = assess_refund(text, RefundDetails(**DETAILS), RefundPolicy(), "t", caller_facts=ALL_YES)
+    pack = assess_case(PACK, text, DETAILS, {}, "t", caller_facts=ALL_YES)
+    assert built_in.action == expected, built_in.reasons
+    assert pack.action == SAME_ACTION[built_in.action.value], pack.reasons
+
+
+# Formal UAE letters use some of the same words with another meaning: زين (the company), مالت (tilted), حق حرمتي (the
+# right to privacy), ودية (amicable), الدراهم (dirhams), تمشي (goes). The Emirati guards must not read them as dialect.
+@pytest.mark.parametrize("text", [
+    "نود إفادتكم بأن خط زين يعمل بشكل متقطع منذ أسبوع، ونطلب استرداد قيمة الاشتراك.",
+    "الشاشة مالت عن موضعها بعد التركيب، ونرجو استرداد المبلغ المدفوع.",
+    "أتقدم بشكوى رسمية بشأن انتهاك حق حرمتي الشخصية، وأطلب التعويض.",
+    "نرغب في تسوية ودية للنزاع، ونطلب رد المبلغ البالغ 500 درهم.",
+    "نرجو رد الدراهم المحصلة دون وجه حق خلال المدة القانونية.",
+    "الأمور تمشي بشكل طبيعي في المعاملة، لكن الجهاز معطل ونطلب استرداد المبلغ.",
+])
+def test_formal_uae_letters_are_not_read_as_emirati_dialect(text):
+    built_in = assess_refund(text, RefundDetails(**DETAILS), RefundPolicy(), "t", caller_facts=ALL_YES)
+    pack = assess_case(PACK, text, DETAILS, {}, "t", caller_facts=ALL_YES)
+    assert built_in.action == RefundAction.REFUND, built_in.reasons
+    assert pack.action == "issue_refund", pack.reasons
+
+
+# --- Replies stay formal Arabic -------------------------------------------------------------------------------------
+
+EMIRATI_QUESTION = "شو الإجراء اللحين؟ أبا أعرف"
+
+
+@pytest.mark.parametrize("answer, ok", [
+    ("الإجراء المقترح هو auto_resolve.", True),  # formal Arabic
+    ("الإجراء المقترح هو auto_resolve عشان الحالة واضحة.", False),  # Emirati "because"
+    ("الإجراء مب واضح، نقترح auto_resolve.", False),  # Emirati "not"
+    ("نقترح auto_resolve، مش محتاج حاجة تانية.", False),  # Egyptian
+])
+def test_a_reply_to_a_dialect_question_is_formal_arabic(answer, ok):
+    llm = LLMCognition(_Canned({"answer": answer}))
+    out = llm.phrase_answer(EMIRATI_QUESTION, "The recommended action is 'auto_resolve'.", [], "auto_resolve",
+                            "authorized", "t")
+    assert (out == answer) is ok
+
+
+def test_a_reply_may_quote_dialect_words_from_the_evidence():
+    answer = "نقترح auto_resolve، لأن العميل كتب: التلفون ياني خربان."
+    llm = LLMCognition(_Canned({"answer": answer}))
+    out = llm.phrase_answer(EMIRATI_QUESTION, "The recommended action is 'auto_resolve'.", ["التلفون ياني خربان"],
+                            "auto_resolve", "authorized", "t")
+    assert out == answer
+
+
+@pytest.mark.parametrize("text", [
+    "نود إفادتكم بأن خط زين يعمل بشكل متقطع منذ أسبوع، ونطلب استرداد قيمة الاشتراك.",
+    "أتقدم بشكوى رسمية بشأن انتهاك حق حرمتي الشخصية، وأطلب التعويض.",
+    "الأمور تمشي بشكل طبيعي في المعاملة، لكن الجهاز معطل.",
+    "يرجى العلم بأن المواطن الباغي على حقوق غيره يُحال للجهات المختصة.",
+    "تحية طيبة وبعد، نفيدكم بأن الطلب في الحين قيد المراجعة، وابي المتوفى كان صاحب الحساب.",
+])
+def test_formal_arabic_has_no_dialect_words(text):
+    assert dialect_words(text) == set()
+
+
+def test_dialect_words_are_found_in_any_spelling():
+    assert dialect_words("عندي محل وأبا رخصة") == {"ابا"}  # with a joined 'and'
+    assert dialect_words("مـب خربان، أبا بيزاتي") == {"مب", "خربان", "ابا", "بيزاتي"}
+    assert dialect_words("عايز أعرف ازاي") == {"عايز", "ازاي"}
+
+
+def test_common_emirati_words_from_real_speech_are_dialect():
+    # Frequent in real Emirati TV and podcast transcripts, never in formal UAE government text
+    assert dialect_words("انزين وين اللي طلبته؟ بس أبا أعرف منو بيرد علي") == {"انزين", "وين", "اللي", "بس", "ابا", "منو"}
+
+
+# "غير اللون مطابق" (the colour does not match) reports a problem; it does not deny one. Found in a real review.
+@pytest.mark.parametrize("text, expected", [
+    ("جودته سيئة وغير اللون مطابق للصورة، أبا استرداد", RefundAction.REFUND),
+    ("غير المنتج مطابق للوصف، أريد استرداد المبلغ", RefundAction.REFUND),
+    ("اللون مطابق للصورة لكن السحاب مكسور", RefundAction.HUMAN_REVIEW),
+    ("المنتج مطابق والجهاز وصل مكسور", RefundAction.HUMAN_REVIEW),
+])
+def test_a_negated_match_is_a_problem_not_a_denial(text, expected):
+    built_in = assess_refund(text, RefundDetails(**DETAILS), RefundPolicy(), "t", caller_facts=ALL_YES)
+    pack = assess_case(PACK, text, DETAILS, {}, "t", caller_facts=ALL_YES)
+    assert built_in.action == expected, built_in.reasons
+    assert pack.action == SAME_ACTION[built_in.action.value], pack.reasons
+
+
+@pytest.mark.parametrize("emirati, formal", [
+    ("الجهاز مب شغال، أبا فلوسي", "الجهاز ليس شغال، أريد فلوسي"),
+    ("ردوا لي البيزات", "ردوا لي النقود"),  # with the article: formal keeps it
+    ("الطلب ياني خربان وايد", "الطلب جاءني معطل كثيرا"),
+    ("ابا بيزاتي", "أريد نقودي"),  # without the hamza: folded spelling variants count too
+])
+def test_emirati_words_are_put_in_formal_arabic(emirati, formal):
+    from cdm.language import emirati_to_formal
+
+    assert emirati_to_formal(emirati) == formal
+
+
+def test_formal_arabic_and_english_are_left_as_they_are():
+    from cdm.language import emirati_to_formal
+
+    for text in ["أفيدكم بأن الجهاز وصل تالفاً، وعليه أطلب استرداد المبلغ.", "The device is broken, refund please."]:
+        assert emirati_to_formal(text) == text
+
+
+def test_the_dialect_reader_is_preferred_when_it_is_on():
+    from cdm.learning.general_scorer import DIALECT_READER_SUFFIX, dialect_reader
+
+    encoders = {**hashed_encoders(), "text-encoder:x" + DIALECT_READER_SUFFIX: lambda t: [0.0], "text-encoder:x": lambda t: [0.0]}
+    assert pick_encoder(encoders) == "text-encoder:x" + DIALECT_READER_SUFFIX
+    seen = []
+    read = dialect_reader(lambda t: seen.append(t) or [1.0, 0.0])
+    vec = read("مب خربان")
+    assert seen == ["ليس معطل"] and vec[:2] == [1.0, 0.0] and len(vec) == 2 + len(hashed_words("مب خربان"))

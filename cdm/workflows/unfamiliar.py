@@ -76,7 +76,7 @@ def review_unfamiliar(
         "RULES_PROPOSAL": {"action": assessment.action, "reasons": assessment.reasons},
         "WHY_UNFAMILIAR": familiarity.get("reasons", []),
         "CLOSEST_PAST_CASES": familiarity.get("nearest_cases", []),
-    }, default=str)
+    }, default=str, ensure_ascii=False)
     try:
         data = llm._ask(system, user, _Review, tenant_id)
     except Exception as e:  # the review is advice: the case is still assessed and queued without it

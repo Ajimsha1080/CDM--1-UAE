@@ -272,6 +272,13 @@ class _OutcomeModel:
             self.report["used"] = "action_average"
             self.report["reason"] = f"A case model needs at least {MIN_CASES} cases with this outcome; there are {n}."
             return
+        if self._only_action_varies(X, actions):
+            # A case model would only refit the per-action average, and a slightly shrunk refit can beat it by a hair
+            # on every resample: it must not then be shown as a prediction "for this case"
+            self.report["used"] = "action_average"
+            self.report["reason"] = ("Only the action differs between these cases: no fact, record or message tells "
+                                     "them apart, so a case model would only repeat the per-action average.")
+            return
         folds = self._folds(n)
         model_losses = self._pooled(self._fit, folds, X, y)
         if model_losses is None and len(folds) > 1:
@@ -302,6 +309,16 @@ class _OutcomeModel:
         if "neighbors" not in self.report:
             self.report["neighbors"] = {"tried": False, "reason": "The linear model already beat the per-action average."}
         self._challenge(X, y, reference, reference_name)
+
+    @staticmethod
+    def _only_action_varies(X: np.ndarray, actions: Sequence[str]) -> bool:
+        """Whether every case with the same action has the same inputs: nothing but the action to learn from."""
+        actions = np.asarray(actions, dtype=object)
+        for a in set(actions.tolist()):
+            rows = X[actions == a]
+            if rows.size and float(np.ptp(rows, axis=0).max()) > 1e-12:
+                return False
+        return True
 
     @staticmethod
     def _folds(n: int) -> List[Tuple[slice, slice]]:

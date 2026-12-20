@@ -3,6 +3,8 @@
 import json
 import random
 
+import numpy as np
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -527,3 +529,24 @@ def test_hours_are_predicted_by_the_median_so_a_few_very_long_cases_do_not_pull_
     assert predicted == {"hours": 10.0, "basis": "action_average", "cases": 30}
     assert model.report()["outcomes"]["hours_to_resolve"]["action_average_is"] == "median hours"
     assert model.report()["outcomes"]["resolved"]["action_average_is"] == "share of cases"
+
+
+def test_a_case_model_that_only_sees_the_action_is_never_shown_as_reading_the_case():
+    """Nothing but the action told these cases apart (no facts, records or message read). A refit of the per-action
+    average once beat that average by a hair on every resample and was shown as a 'linear' model for this case."""
+    from cdm.world_model.workflow_model import _OutcomeModel
+
+    rng = random.Random(48)  # one of the histories on which the old code showed a linear model
+    actions, rows, y = [], [], []
+    for _ in range(90):
+        fits = rng.choice(["a", "b", "c"])  # what the case is about: never in the inputs
+        action = fits if rng.random() < 0.6 else rng.choice([x for x in "abc" if x != fits])
+        actions.append(action)
+        # three unknown facts and three missing number records, as for a refund case with no LLM and no records
+        state, one_hot = [0.0] * 3 + [0.0, 1.0] * 3, [1.0 if action == x else 0.0 for x in "abc"]
+        rows.append(state + one_hot + [v * h for h in one_hot for v in state])  # the layout _Features.row gives
+        y.append(1.0 if rng.random() < (0.85 if action == fits else 0.2) else 0.0)
+    model = _OutcomeModel("resolved", "bool", n_actions=3)
+    model.train(np.array(rows), actions, np.array(y))
+    assert model.report["used"] == "action_average" and "Only the action differs" in model.report["reason"]
+    assert model.model is None

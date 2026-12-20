@@ -34,7 +34,8 @@ from cdm.memory.working_memory import WorkingMemory
 from cdm.memory.embedder import SemanticMemoryEmbedder
 from cdm.world_model.world_model import WorldModel
 from cdm.memory.text_encoder import load_text_encoder
-from cdm.language import fold_text
+from cdm.language import dialect_words, fold_text, has_arabic
+from cdm.synthesis.document_retriever import DocumentPassage
 from cdm.world_model.state_store import WorldStateStore
 from cdm.reasoning.reasoning_engine import ReasoningEngine
 from cdm.planning.planning_engine import PlanningEngine
@@ -166,6 +167,7 @@ class CognitiveEngine:
 
         # 11. Optional LLM perception and phrasing (None unless explicitly enabled)
         self.llm_cognition: Optional[LLMCognition] = LLMCognition.from_env()
+        self.question_store: Optional[Any] = None  # keeps questions the documents did not answer; set by the server
         self.llm_decision_mode = get_decision_mode()
         # Set by the server: a tenant's own LLM (None if it has none). See cognition_for.
         self.tenant_llm_resolver: Optional[Callable[[str], Optional[Any]]] = None
@@ -1057,6 +1059,7 @@ class CognitiveEngine:
                     retrieved_external_facts=external_facts,
                     errors=errors,
                     tenant_id=tenant_id,
+                    nothing_to_decide=not candidates and not struct_feats,
                 )
             except Exception as synth_err:
                 logger.error(f"Answer synthesis exception: {synth_err}", exc_info=True)
@@ -1074,7 +1077,13 @@ class CognitiveEngine:
                 )
 
             # Only ordinary answers are rephrased: abstentions, rejections and approvals keep their exact wording
-            if (
+            if (synth_output.from_documents or synth_output.nothing_found) and execution_status != "rejected":
+                answered = not synth_output.nothing_found
+                if llm_cognition is not None and task != "agent_control_step" and not injection_signals:
+                    answered = self._answer_from_documents(llm_cognition, text, synth_output, tenant_id)
+                if not answered and not injection_signals and task != "agent_control_step":
+                    self._record_missed(text, tenant_id)
+            elif (
                 llm_cognition is not None
                 and task != "agent_control_step"
                 and not injection_signals
@@ -1180,6 +1189,93 @@ class CognitiveEngine:
                 clarification_prompt=synth_output.clarification_prompt,
                 validation_result=synth_output.validation_result,
             )
+
+    def _record_missed(self, question: str, tenant_id: str) -> None:
+        """Keeps a question this tenant's documents did not answer, for staff to say what it is about."""
+        if self.question_store is None or not any(p.tenant_id == tenant_id for p in self.answer_synthesizer.doc_retriever.passages):
+            return
+        try:
+            self.question_store.record_missed(tenant_id, question)
+        except Exception as e:  # the person still gets their answer
+            logger.warning(f"A missed question was not kept: {e}")
+
+    def _answer_from_documents(self, llm: LLMCognition, question: str, out: Any, tenant_id: str) -> bool:
+        """Words a document answer with the LLM. Official guides do not use everyday words, so an Arabic question is
+        also searched for in formal Arabic: at once when it is in dialect, where the first search can find a similar
+        service and answer with its fee, and otherwise only when the passages found do not answer it. Returns whether
+        it was answered; a question the LLM could not be asked counts as it stood before."""
+        docs = self.answer_synthesizer.doc_retriever
+        first = [DocumentPassage(**p) for p in out.retrieved_passages] if out.from_documents else []
+        can_search = has_arabic(question) and any(p.tenant_id == tenant_id for p in docs.passages)
+        searched = can_search and bool(dialect_words(question))
+        passages = self._formal_search(llm, question, first, tenant_id) if searched else first
+        worded = self._word_answer(llm, question, passages, out, tenant_id)
+        if worded and worded[1]:
+            return True
+        if worded and first:
+            out.answer = worded[0]
+        if can_search and not searched:
+            more = self._formal_search(llm, question, first, tenant_id)
+            if len(more) > len(first):
+                again = self._word_answer(llm, question, more, out, tenant_id)
+                if again and again[1]:
+                    return True
+        return worded is None and not out.nothing_found
+
+    def _formal_search(self, llm: LLMCognition, question: str, first: List[DocumentPassage], tenant_id: str
+                       ) -> List[DocumentPassage]:
+        """The passages of the service staff said this question is about, then of those the LLM picked from the
+        documents' own list, then those found with the question's formal wordings, the best of each first, then `first`."""
+        docs = self.answer_synthesizer.doc_retriever
+        taught = docs.corrected_service(question, tenant_id)
+        chosen = [(taught["doc_id"], taught["service"])] if taught else []
+        services = docs.service_names(tenant_id)
+        examples = [(c["question"], docs.plain_name(c["service"])) for c in docs.corrections.get(tenant_id, [])[:30]]
+        wordings, picked = llm.official_question(question, [docs.plain_name(n) for _, n in services], examples, tenant_id)
+        chosen += [services[n] for n in picked]
+        pieces = [p for doc_id, name in dict.fromkeys(chosen) for p in docs.service_passages(question, doc_id, name, tenant_id)]
+        found = [docs.retrieve(query=q, top_k=3, tenant_id=tenant_id) for q in wordings]
+        ranked = [ps[n] for n in range(3) for ps in found if n < len(ps)]
+        by_id: Dict[Tuple[str, str], DocumentPassage] = {}
+        for p in pieces + ranked[:6] + first:
+            by_id.setdefault((p.tenant_id, p.passage_id), p)
+        return list(by_id.values())
+
+    def _word_answer(self, llm: LLMCognition, question: str, passages: List[DocumentPassage], out: Any, tenant_id: str
+                     ) -> Optional[Tuple[str, bool]]:
+        """The LLM's wording from these passages; an answer they do hold is put in `out` with its citations."""
+        if not passages:
+            return None
+        docs = self.answer_synthesizer.doc_retriever
+        passages = passages + docs.sister_services(passages, tenant_id)
+        shown = [p.model_dump() for p in passages]
+        taught = docs.corrected_service(question, tenant_id)
+        told = {"service": docs.plain_name(taught["service"])} if taught else {}
+        worded = llm.answer_from_documents(question, docs.with_neighbours(shown, tenant_id), tenant_id, **told)
+        if worded and worded[1]:
+            everything = passages + docs.sister_services(passages, tenant_id, best=len(passages))
+            others, group = docs.unmentioned_services(question, worded[0], everything)
+            if others and not taught and not worded[0].rstrip().endswith(("?", "؟")):  # it asks already
+                arabic = has_arabic(question)
+                pieces = docs.with_neighbours([p.model_dump() for p in group], tenant_id)
+                texts = {p["content"].split("\n", 1)[0].partition(": ")[2]: p["content"] for p in pieces}
+                values = llm.service_values(question, texts, tenant_id)
+                if len(values) > 1:
+                    lines = "\n".join(f"- {name}: {value}" for name, value in values.items())
+                    worded = ((f"الجواب يختلف حسب الخدمة، وفق «{group[0].title}»:\n{lines}\nأي خدمة تحتاج؟" if arabic else
+                               f"It depends on the service, according to '{group[0].title}':\n{lines}\nWhich one do you need?"), True)
+                    passages = group
+                    shown = [p.model_dump() for p in passages]
+                else:
+                    beside = ("خدمات مشابهة في المستند نفسه، قد تختلف رسومها: " if arabic
+                              else "Similar services in the same document, which may differ in fee: ")
+                    worded = (f"{worded[0]}\n{beside}{('؛ ' if arabic else '; ').join(others)}.", True)
+            out.answer, out.retrieved_passages, out.from_documents, out.nothing_found = worded[0], shown, True, False
+            report = self.answer_synthesizer.citation_manager.attribute_and_verify(
+                answer_text=worded[0], retrieved_passages=passages, semantic_rules=[], external_facts=[], observed_facts={})
+            out.citations = [c.model_dump() for c in report.citations]
+            out.unsupported_claims = report.unsupported_claims
+        return worded
 
     def record_feedback(
         self,

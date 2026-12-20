@@ -18,7 +18,7 @@ from cdm.cognitive.state import (
     Plan,
     CognitiveEngineResult,
 )
-from cdm.language import fold_text, has_arabic
+from cdm.language import fold_text, has_arabic, is_question
 from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
 from cdm.synthesis.citation_manager import CitationManager
 from cdm.synthesis.router import IntentTaskRouter
@@ -45,6 +45,8 @@ class SynthesizedAnswer(BaseModel):
     citations: List[Dict[str, Any]] = Field(default_factory=list)
     unsupported_claims: List[str] = Field(default_factory=list)
     retrieved_passages: List[Dict[str, Any]] = Field(default_factory=list)
+    from_documents: bool = False  # the answer is a passage of the tenant's documents, not a decision or a safety notice
+    nothing_found: bool = False  # the answer says that nothing was found
     intent_task: str = "question"
     needs_clarification: bool = False
     clarification_prompt: Optional[str] = None
@@ -143,6 +145,10 @@ def _arabic_question_type(q: str, context: Optional[ContextFrame]) -> Optional[s
     return None
 
 
+# Answered from the state of a case. Without a case, "What are the steps to renew a permit?" is about the documents
+_ABOUT_A_CASE = ("planning", "problem_solving", "external_info", "risk_assessment")
+
+
 class AnswerSynthesizer:
     """Cognitive Answer Synthesis Engine for CDM-1.
     Translates five-stage cognitive pipeline outputs into human-understandable,
@@ -196,7 +202,7 @@ class AnswerSynthesizer:
             return "risk_assessment"
 
         # Check for planning
-        if "steps" in q or "plan" in q or "how do we execute" in q or "prerequisites" in q or "workflow" in q:
+        if "steps" in q or re.search(r"\bplan(?:s|ned|ning)?\b", q) or "how do we execute" in q or "prerequisites" in q or "workflow" in q:
             return "planning"
 
         # Check for external information
@@ -257,8 +263,11 @@ class AnswerSynthesizer:
         retrieved_external_facts: Optional[List[Dict[str, Any]]] = None,
         errors: Optional[List[str]] = None,
         tenant_id: str = "default_tenant",
+        nothing_to_decide: bool = False,
     ) -> SynthesizedAnswer:
-        """Synthesizes an evidence-grounded natural-language response matching all P0/P1 invariants."""
+        """Synthesizes an evidence-grounded natural-language response matching all P0/P1 invariants.
+
+        nothing_to_decide: the caller gave a text only, no candidate actions and no features of a case."""
         ext_facts = list(retrieved_external_facts or [])
 
         # 0. Route & Intent check
@@ -287,8 +296,13 @@ class AnswerSynthesizer:
         )
         # A question the tenant's documents answer is answered from them. Routed as a decision instead, "Which user do
         # sandboxed commands run as?" got "The recommended action is 'auto_resolve', authorized for execution".
-        if q_type in ("decision", "general") and doc_passages and question.strip().endswith("?"):
-            q_type = "factual"
+        if is_question(question):
+            if doc_passages and (q_type in ("decision", "general") or (nothing_to_decide and q_type in _ABOUT_A_CASE)):
+                q_type = "factual"
+            elif nothing_to_decide and not doc_passages and q_type in ("decision", "general") \
+                    and self.router.classify_intent(question) == "question":
+                # Nothing to choose from and nothing found: say so, rather than recommend a default action
+                q_type = "factual"
 
         limitations: List[str] = []
         important_assumptions: List[str] = []
@@ -553,6 +567,8 @@ class AnswerSynthesizer:
             citations=citations_list,
             unsupported_claims=unsupported,
             retrieved_passages=passages_dicts,
+            nothing_found=q_type == "factual" and not (doc_passages or ext_facts or semantic_rules),
+            from_documents=q_type == "factual" and bool(doc_passages) and not ext_facts and val_res.safety_preserved,
             intent_task=route_plan.intent_task,
             needs_clarification=route_plan.needs_clarification,
             clarification_prompt=route_plan.clarification_prompt,
@@ -667,7 +683,10 @@ class AnswerSynthesizer:
             direct_answer = facts[0]
             explanation = "Additional verified operational facts: " + "; ".join(facts[1:]) if len(facts) > 1 else "Grounded directly in stored domain knowledge."
         else:
-            direct_answer = "No stored domain rules or verified external records were found matching this inquiry."
+            direct_answer = (
+                "لم أجد في المستندات المتاحة معلومات تجيب عن هذا السؤال." if has_arabic(question)
+                else "No stored domain rules or verified external records were found matching this inquiry."
+            )
             explanation = "The working memory and semantic repository do not contain explicit entries for this specific subject."
 
         return direct_answer, explanation
