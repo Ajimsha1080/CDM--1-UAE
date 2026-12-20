@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The person confirms the service, and the fee comes only from a checked list.** `POST /v1/documents/ask` answers a
+  question with up to three services to choose from and "none of these"; the chosen one's fee, time and documents are those an
+  approver checked and saved (`PUT /v1/documents/facts`), never an LLM's wording or the document's raw text. A fact is not
+  shown once the document's text for that service changes, until it is checked again. "None of these", nothing found and
+  nothing checked are kept for staff, with the reason. New playground page "Service Answers" for all of it. The chat
+  (`/v1/chat/completions`) is unchanged: it still answers from the documents directly.
 - **The LLM picks the service by meaning, and staff corrections are kept.** When an Arabic question is searched for again in
   formal wording, the same LLM call now also gets the names of the documents' own services and picks up to three that fit
   what the person needs; their passages are read first. Not yet measured with a real LLM. A question the documents did not

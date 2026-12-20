@@ -41,6 +41,7 @@ from api.auth import PersistentApiKeyManager
 from api.metering import DurableUsageMeter
 from cdm.context.session_manager import SessionManager
 from cdm.retrieval.question_store import QuestionStore
+from cdm.synthesis.service_answers import ServiceAnswers
 from cdm.retrieval.document_extractor import TenantDocumentManager
 from cdm.security.approval import ActionApproval
 from cdm.config.env import get_env, is_production_env, get_cors_origins
@@ -1947,6 +1948,83 @@ def correct_question(req: QuestionCorrection, tenant: Dict[str, str] = Depends(a
     saved = QUESTION_STORE.correct(owner, req.question, req.doc_id, req.service, by=str(tenant.get("key_id", "unknown")))
     _teach_corrections(owner)
     return saved
+
+
+class DocumentAskRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=500)
+    doc_id: Optional[str] = Field(None, max_length=256, description="With service: the choice the person confirmed")
+    service: Optional[str] = Field(None, max_length=160)
+    none_fit: bool = Field(False, description="The person said that none of the services shown is meant")
+
+
+class ServiceFact(BaseModel):
+    doc_id: str = Field(..., min_length=1, max_length=256)
+    service: str = Field(..., min_length=1, max_length=160)
+    fee: str = Field("", max_length=300)
+    duration: str = Field("", max_length=300)
+    documents: str = Field("", max_length=2000)
+
+
+def _service_answers() -> ServiceAnswers:
+    _document_search()  # 503 until the engine runs
+    return ServiceAnswers(runtime_cognitive_engine, QUESTION_STORE)
+
+
+def _require_approver(tenant: Dict[str, str]) -> None:
+    if tenant.get("role", "agent") != "approver":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only keys with the 'approver' role may change checked facts.")
+
+
+@app.post("/v1/documents/ask")
+def ask_documents(req: DocumentAskRequest, tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """Asks which service is meant, then answers from the facts staff checked; what is not settled goes to staff."""
+    answers, owner, chosen = _service_answers(), tenant["tenant_id"], None
+    if (req.doc_id is None) != (req.service is None):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Send doc_id and service together.")
+    if req.doc_id is not None and req.service is not None:
+        if not answers.service_text(owner, req.doc_id, req.service):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No document of yours has that service.")
+        chosen = (req.doc_id, req.service)
+    return answers.ask(req.question, owner, chosen, req.none_fit)
+
+
+@app.get("/v1/documents/facts")
+def list_service_facts(tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """Each service with its checked fee, time and documents, and whether the document has changed since."""
+    return _service_answers().facts(tenant["tenant_id"])
+
+
+@app.get("/v1/documents/facts/text")
+def get_service_text(doc_id: str = Query(..., max_length=256), service: str = Query(..., max_length=160),
+                     tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """What the document says about one service, to check its facts against."""
+    text = _service_answers().service_text(tenant["tenant_id"], doc_id, service)
+    if not text:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No document of yours has that service.")
+    return {"text": text}
+
+
+@app.put("/v1/documents/facts")
+def save_service_fact(req: ServiceFact, tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """Saves what a person checked in the document. Approver keys only."""
+    _require_approver(tenant)
+    answers, owner = _service_answers(), tenant["tenant_id"]
+    values = {k: " ".join(getattr(req, k).split()) for k in ("fee", "duration", "documents")}
+    if not any(values.values()):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Give at least a fee, a time or the documents.")
+    if not answers.service_text(owner, req.doc_id, req.service):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No document of yours has that service.")
+    return answers.save_fact(owner, req.doc_id, req.service, values, by=str(tenant.get("key_id", "unknown")))
+
+
+@app.delete("/v1/documents/facts")
+def remove_service_fact(doc_id: str = Query(..., max_length=256), service: str = Query(..., max_length=160),
+                        tenant: Dict[str, str] = Depends(authenticate_and_rate_limit)):
+    """Removes checked facts; the service is answered by staff until it is checked again. Approver keys only."""
+    _require_approver(tenant)
+    if not QUESTION_STORE.remove_fact(tenant["tenant_id"], doc_id, service):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nothing is saved for that service.")
+    return {"deleted": True}
 
 
 @app.delete("/v1/documents/questions")

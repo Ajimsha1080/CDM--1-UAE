@@ -3,6 +3,34 @@
  * Typed REST client connecting Playground to the local CDM-1 engine.
  */
 
+export interface ServiceRef {
+  doc_id: string;
+  service: string;
+  name: string;
+}
+
+export interface ServiceFact extends ServiceRef {
+  status: "checked" | "changed" | "unchecked";
+  fee: string;
+  duration: string;
+  documents: string;
+  checked_at: number | null;
+}
+
+export interface AskReply {
+  status: "confirm" | "answer" | "handoff";
+  message: string;
+  none_label?: string;
+  choices?: ServiceRef[];
+}
+
+export interface MissedQuestion {
+  question: string;
+  times: number;
+  last_asked: number;
+  reason: "not_found" | "none_fit" | "not_checked";
+}
+
 export interface DecisionRequest {
   text: string;
   structured_features?: Record<string, any>;
@@ -935,6 +963,43 @@ class CDMApiClient {
       `/v1/workflows/${encodeURIComponent(name)}/cases/${encodeURIComponent(caseId)}/decision`, "POST", approverKey,
       { action, operator_id: operatorId, facts: facts || null }
     );
+  }
+
+  // Service questions: confirm the service, then answer from facts staff checked
+  public async askDocuments(question: string, choice?: ServiceRef, noneFit = false): Promise<AskReply> {
+    return this.request<AskReply>("/v1/documents/ask", {
+      method: "POST",
+      body: JSON.stringify({ question, none_fit: noneFit, ...(choice ? { doc_id: choice.doc_id, service: choice.service } : {}) }),
+    });
+  }
+
+  public async getServiceFacts(): Promise<ServiceFact[]> {
+    return this.request<ServiceFact[]>("/v1/documents/facts");
+  }
+
+  public async getServiceText(s: ServiceRef): Promise<{ text: string }> {
+    return this.request<{ text: string }>(
+      `/v1/documents/facts/text?doc_id=${encodeURIComponent(s.doc_id)}&service=${encodeURIComponent(s.service)}`);
+  }
+
+  public async saveServiceFact(
+    s: ServiceRef, values: { fee: string; duration: string; documents: string }, approverKey: string
+  ): Promise<unknown> {
+    return this.asApprover("/v1/documents/facts", "PUT", approverKey, { doc_id: s.doc_id, service: s.service, ...values });
+  }
+
+  public async getMissedQuestions(): Promise<MissedQuestion[]> {
+    return this.request<MissedQuestion[]>("/v1/documents/questions/missed");
+  }
+
+  public async correctQuestion(question: string, s: ServiceRef): Promise<unknown> {
+    return this.request("/v1/documents/questions/corrections", {
+      method: "POST", body: JSON.stringify({ question, doc_id: s.doc_id, service: s.service }),
+    });
+  }
+
+  public async forgetQuestion(question: string): Promise<unknown> {
+    return this.request(`/v1/documents/questions?question=${encodeURIComponent(question)}`, { method: "DELETE" });
   }
 
   // Memory & World State

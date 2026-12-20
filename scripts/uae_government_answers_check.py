@@ -8,6 +8,9 @@ and the passages found, all public; the guides are fetched by 'uae_government_do
 
     CDM_LLM_PROVIDER=anthropic CDM_LLM_MODEL=claude-haiku-5-5 python scripts/uae_government_answers_check.py \\
         --out docs/UAE_GOVERNMENT_ANSWERS_CHECK.md
+
+It makes no new LLM call once CDM's count of what it spent reaches --max-cost (0.90 USD by default): calls already
+under way finish, so it can end a few cents above. A run stopped that way writes no report.
 """
 
 import argparse
@@ -169,6 +172,22 @@ UNANSWERED = [
     "متى تبدأ المدارس؟",
 ]
 FAILED: list = []  # LLM calls that gave no answer (counted only when the app runs here)
+SPENT = {"cost_usd": 0.0, "calls": 0, "input_tokens": 0, "output_tokens": 0, "stopped": False}
+
+
+def spending_cap(ask_llm, max_cost: float):
+    """LLMCognition._ask that asks nothing once its provider's recorded cost reaches max_cost."""
+    def capped(self, *a):
+        if self.provider.total_usage()["cost_usd"] >= max_cost:
+            SPENT["stopped"] = True
+            return None
+        reply = ask_llm(self, *a)
+        used = self.provider.total_usage()
+        SPENT.update(cost_usd=used["cost_usd"], calls=used["request_count"], input_tokens=used["input_tokens"],
+                     output_tokens=used["output_tokens"])
+        FAILED.append(1) if reply is None and not SPENT["stopped"] else None
+        return reply
+    return capped
 _INTERNAL = re.compile(r"auto_resolve|المسودة|DRAFT|PASSAGE|recommended action")
 
 
@@ -186,7 +205,7 @@ def is_right(answer: str, value: str) -> bool:
     return re.search(rf"(?<!\d){re.escape(_flat(value))}(?!\d)", _flat(answer)) is not None
 
 
-def run(data_dir: str, base_url: Optional[str] = None) -> list:
+def run(data_dir: str, base_url: Optional[str] = None, max_cost: float = 0.90) -> list:
     """One dict per question: set, kind (formal, Emirati or none), question, value, answer, right."""
     if base_url:
         import httpx
@@ -201,14 +220,7 @@ def run(data_dir: str, base_url: Optional[str] = None) -> list:
     logging.disable(logging.WARNING)
     from cdm.cognitive.llm_layer import LLMCognition
 
-    ask_llm = LLMCognition._ask
-
-    def counted(self, *a):
-        reply = ask_llm(self, *a)
-        FAILED.append(1) if reply is None else None
-        return reply
-
-    LLMCognition._ask = counted
+    LLMCognition._ask = spending_cap(LLMCognition._ask, max_cost)
     known = [(a, b, v.replace("درهم", "").strip()) for a, b, _, v, _ in guides.NEW_QUESTIONS]
     jobs = [(name, kind, row[n], row[2]) for name, rows in {"first set (used)": known, **SETS}.items()
             for n, kind in ((0, "formal"), (1, "Emirati")) for row in rows]
@@ -258,7 +270,8 @@ def report(rows: list, model: str) -> str:
            f"{len(guides.SOURCES)} official documents uploaded through the API, then asked about in chat. LLM: `{model}`. An",
            "answer is right when the value printed in the guide is in it. The Emirati questions were written by the author",
            "of the script, not by a native speaker. An LLM words things differently each time: expect a few answers to change.",
-           "", "| Questions | Formal Arabic | Everyday Emirati |", "|---|---|---|"]
+           "", f"Usage: {SPENT['calls']} LLM calls, {SPENT['input_tokens']:,} input and {SPENT['output_tokens']:,} output tokens, "
+           f"about ${SPENT['cost_usd']:.2f} at CDM's price table.", "", "| Questions | Formal Arabic | Everyday Emirati |", "|---|---|---|"]
     for name in dict.fromkeys(r["set"] for r in asked):
         cells = []
         for kind in ("formal", "Emirati"):
@@ -294,12 +307,19 @@ def main() -> int:
     parser.add_argument("--data-dir", default=os.path.join(REPO, "real_data_cache", "uae_gov"))
     parser.add_argument("--base-url", help="ask a running server (key in CDM_API_KEY) instead of starting the app here")
     parser.add_argument("--out", help="write the Markdown report here (default: print it)")
+    parser.add_argument("--max-cost", type=float, default=0.90, help="USD: no new LLM call once this much is spent")
     args = parser.parse_args()
     os.environ.update(CDM_DATA_DIR=tempfile.mkdtemp(prefix="cdm_answers_"), CDM_ENV="development", CDM_LLM_COGNITION="1")
     from cdm.llm.factory import get_llm_provider
 
     provider = get_llm_provider()
-    rows = run(os.path.abspath(args.data_dir), args.base_url)
+    if args.base_url:
+        print("With --base-url the server's spending is not seen here, so --max-cost does not apply.", file=sys.stderr)
+    rows = run(os.path.abspath(args.data_dir), args.base_url, args.max_cost)
+    print(f"Spent about ${SPENT['cost_usd']:.2f} in {SPENT['calls']} LLM calls.", file=sys.stderr)
+    if SPENT["stopped"]:
+        print(f"Stopped at the ${args.max_cost:.2f} limit, so this is not a measurement: no report written.", file=sys.stderr)
+        return 1
     if FAILED:
         print(f"{len(FAILED)} LLM calls failed, so this is not a measurement: no report written.", file=sys.stderr)
         return 1

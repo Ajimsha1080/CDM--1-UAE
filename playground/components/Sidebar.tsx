@@ -67,6 +67,12 @@ const NAV_ITEMS = [
     badge: "Any domain",
   },
   {
+    name: "Service Answers",
+    href: "/answers",
+    icon: BookOpen,
+    badge: "New",
+  },
+  {
     name: "Memory Store",
     href: "/memory",
     icon: Database,
