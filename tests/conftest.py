@@ -12,6 +12,15 @@ os.environ["CDM_DATA_DIR"] = _DATA_DIR.name
 for _name in ("CDM_AUDIT_DIR", "CDM_KEY_DB", "CDM_METER_DB", "CDM_MEMORY_DB", "CDM_AGENT_DB", "CDM_SANDBOX_ROOT"):
     os.environ.pop(_name, None)
 
+# Tests run on the code's defaults, whatever this machine's settings: a test that needs one sets it itself. A real LLM
+# key in the environment would otherwise send test messages to a paid LLM, and the dialect reader renamed the
+# networks that tests of the default expect.
+for _name in ("ANTHROPIC_API_KEY", "GROQ_API_KEY", "LLM_API_KEY", "CDM_LLM_PROVIDER", "CDM_LLM_MODEL",
+              "CDM_LLM_COGNITION", "CDM_LLM_PRICE_PER_MILLION", "CDM_REQUIRE_REAL_LLM", "CDM_TEXT_ENCODER",
+              "CDM_TEXT_ENCODER_REVISION", "CDM_TEXT_ENCODER_DOWNLOAD", "CDM_NETWORK_DIALECT_READING",
+              "CDM_SEMANTIC_PRECEDENTS", "CDM_SEMANTIC_DOC_SEARCH"):
+    os.environ.pop(_name, None)
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _configure_test_hmac_secret():
