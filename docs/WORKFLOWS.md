@@ -219,7 +219,8 @@ Every new case carries `assessment.predicted_outcomes`: for each action the work
 similar cases, learned from the outcomes you recorded (`resolved`, `reopened`, `success`, `hours_to_resolve`). It
 reads the case's facts (yes / no / unknown) and its number and yes/no records, plus the action, so the same facts can
 lead to different predictions under different actions. With a text encoder on, it also reads the message: its meaning,
-reduced to 32 numbers learned from the workflow's past messages (`reads_text` names the encoder). There is nothing to
+reduced to numbers learned from the workflow's past messages: 16 for the predictions, 32 for the familiarity check
+below (`reads_text` names the encoder). There is nothing to
 train by hand: it relearns whenever an outcome is recorded or the pack changes. From 500 decided cases, it relearns
 in the background: the previous model answers until the new one is ready, and `rebuilding` is true meanwhile.
 
@@ -257,6 +258,9 @@ GET    /v1/workflows/{name}/world-model    # per outcome: cases used, held-out e
   messages: noise got through 0 times in 100 histories of 60 cases and 0 in 100 of 200; when only the message said
   whether a plan would resolve (every fact unknown), a case model found it in all 100 histories of 200 cases (the
   linear model in 53, the network in 47). Made-up histories, and messages from small phrase lists, not real ones.
+- With a text encoder on, when no model that reads the message wins, the same models are tried on the facts and records
+  alone, by the same 99% rule (`facts_only` in `GET .../world-model`, and `reads` when they are used). A few yes/no
+  facts are learned from fewer cases than the message's numbers, so good fact questions help most while cases are few.
 - An action with fewer than 5 recorded outcomes gets no prediction, and `request_info` gets one only once it has 5.
 - **These are associations, not causes.** People chose each action for a reason, so an action rarely chosen for cases
   like this one has little evidence behind it. **It never changes the proposed action.**

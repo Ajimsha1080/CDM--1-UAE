@@ -21,6 +21,9 @@ It is honest about what it knows:
   LLM), every case lacks them, so that alone does not count.
 - With a text encoder on, both also read the message: its meaning, reduced to a few numbers learned from this
   workflow's past messages. Without one they read facts and records only.
+- With a text encoder on, a model of the facts and records alone also challenges the average, by the same rule, and
+  is used when the models that read the message did not win: a few yes/no facts are learned from far fewer cases
+  than the message's numbers.
 - Workflows with many cases rebuild in the background: until the new model is ready, the previous one answers and
   says that it is being relearned.
 - These are patterns in past outcomes, not proof that an action causes them: people chose each action for a reason.
@@ -432,6 +435,9 @@ class WorkflowWorldModel:
         self.features = _Features(pack, [case_state(c) for c in usable], meaning if self.reads_text else None)
         self.model_features = _Features(pack, [case_state(c) for c in usable], meaning if self.reads_text else None,
                                         text_dims=MODEL_TEXT_DIMS)
+        # The facts and records alone: learned from far fewer cases than the message's numbers
+        facts_features = _Features(pack, [case_state(c) for c in usable]) if self.reads_text else None
+        self._outcome_features: Dict[str, _Features] = {}
         self._familiar = _Familiarity(
             self.features, [(*case_state(c), c.text) for c in reference],
             [{"facts": case_state(c)[0], "records": case_state(c)[1], "decided": c.human_action, "outcome": dict(c.outcome or {})} for c in reference],
@@ -443,15 +449,42 @@ class WorkflowWorldModel:
                 continue
             X = np.array([self.model_features.row(*case_state(c), c.human_action, c.text) for c in rows], dtype=np.float64)
             y = np.array([float(c.outcome[name]) for c in rows], dtype=np.float64)
+            actions = np.array([c.human_action for c in rows], dtype=object)
             model = _OutcomeModel(name, kind, len(self.model_features.actions))
-            model.train(X, np.array([c.human_action for c in rows], dtype=object), y)
-            self.outcomes[name] = model
+            model.train(X, actions, y)
+            self.outcomes[name], self._outcome_features[name] = model, self.model_features
+            if facts_features is not None:
+                self._try_facts_only(name, kind, rows, actions, y, facts_features)
+
+    def _try_facts_only(self, name: str, kind: str, rows: Sequence[Any], actions: np.ndarray, y: np.ndarray,
+                        features: "_Features") -> None:
+        """Facts and records alone against the average, used only when the models that read the message did not win."""
+        used = self.outcomes[name]
+        if used.report.get("used") == "this_case":
+            used.report["facts_only"] = {"tried": False, "reason": "A model that reads the message already beat the per-action average."}
+            return
+        X = np.array([features.row(*case_state(c), c.human_action) for c in rows], dtype=np.float64)
+        model = _OutcomeModel(name, kind, len(features.actions))
+        model.train(X, actions, y)
+        result = {"tried": True, "used": model.report.get("used") == "this_case",
+                  **{k: model.report[k] for k in ("model_error", "average_error", "win_share") if k in model.report}}
+        if result["used"]:
+            model.report["facts_only"] = result
+            model.report["reads"] = "facts and records, not the message"
+            self.outcomes[name], self._outcome_features[name] = model, features
+        else:
+            result["reason"] = model.report.get("reason", "It did not beat the per-action average.")
+            used.report["facts_only"] = result
 
     def imagine(self, facts: Dict[str, str], records: Dict[str, Any], text: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """For each action, what tends to follow for a case like this. None when nothing is known yet."""
-        rows = {a: self.model_features.row(facts, records, a, text) for a in self.model_features.actions}
+        rows_by: Dict[int, Dict[str, List[float]]] = {}
         actions: Dict[str, Dict[str, Any]] = {}
         for name, model in self.outcomes.items():
+            features = self._outcome_features[name]
+            rows = rows_by.get(id(features))
+            if rows is None:
+                rows = rows_by[id(features)] = {a: features.row(facts, records, a, text) for a in features.actions}
             for action, prediction in model.predict(rows).items():
                 actions.setdefault(action, {})[name] = prediction
         if not actions:

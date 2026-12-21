@@ -19,9 +19,9 @@ def store(tmp_path):
     return HumanDecisionStore(str(tmp_path / "h.db"))
 
 
-def _add(store, action, facts, outcome, records=None):
+def _add(store, action, facts, outcome, records=None, text="About my loan."):
     case = store.create(
-        tenant_id="a", workflow="loan_hardship", text="About my loan.",
+        tenant_id="a", workflow="loan_hardship", text=text,
         details={"records": records or RECORDS},
         assessment={"facts": {k: {"answer": v} for k, v in facts.items()}, "injection_signals": []},
         proposed_action=action, training_allowed=True,
@@ -172,3 +172,37 @@ def test_each_unfamiliar_reason_comes_with_a_code_a_screen_can_show_in_its_own_l
     assert {"code": "far_from_past_cases", "share": 0.99} in far["reason_details"]
     fresh = WorkflowWorldModel(LOAN, []).familiarity(_facts("yes", "yes"), RECORDS)
     assert fresh["reason_details"] == [{"code": "too_few_past_cases", "past_cases": 0, "needed": 20}]
+
+
+def _noisy_meaning(text):
+    """A stand-in encoder whose numbers differ for every message and say nothing about what followed."""
+    rng = random.Random(text)
+    return [rng.gauss(0.0, 1.0) for _ in range(32)]
+
+
+def _facts_history(store, n, follows_facts):
+    rng = random.Random(3)
+    for i in range(n):
+        hardship = rng.choice(["yes", "no"])
+        resolved = (hardship == "yes") if follows_facts else rng.random() < 0.5
+        if follows_facts and rng.random() < 0.15:
+            resolved = not resolved
+        _add(store, PLAN, _facts("yes", hardship), {"resolved": resolved}, text=f"Message {i} about my loan.")
+    return store.trainable("a", workflow="loan_hardship")
+
+
+def test_when_the_message_only_adds_noise_the_facts_alone_are_learned_from(store):
+    model = WorkflowWorldModel(LOAN, _facts_history(store, 80, True), embed=_noisy_meaning, encoder="stand-in")
+    report = model.report()["outcomes"]["resolved"]
+    assert report["used"] == "this_case" and report["facts_only"]["used"] is True
+    assert report["facts_only"]["win_share"] >= 0.99 and report["reads"] == "facts and records, not the message"
+    yes = model.imagine(_facts("yes", "yes"), RECORDS, "A new message.")["actions"][PLAN]["resolved"]
+    no = model.imagine(_facts("yes", "no"), RECORDS, "A new message.")["actions"][PLAN]["resolved"]
+    assert yes["basis"] == "this_case" and yes["probability"] > 0.65 > 0.35 > no["probability"]
+
+
+def test_facts_that_tell_nothing_are_tried_and_the_average_is_kept(store):
+    model = WorkflowWorldModel(LOAN, _facts_history(store, 80, False), embed=_noisy_meaning, encoder="stand-in")
+    report = model.report()["outcomes"]["resolved"]
+    assert report["used"] == "action_average" and "reads" not in report
+    assert report["facts_only"]["tried"] is True and report["facts_only"]["used"] is False and report["facts_only"]["reason"]
