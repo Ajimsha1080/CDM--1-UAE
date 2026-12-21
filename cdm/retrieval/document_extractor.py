@@ -14,9 +14,10 @@ import time
 import hashlib
 import sqlite3
 import threading
+import unicodedata
 import logging
 from pydantic import BaseModel, Field
-from cdm.language import WORD, decode_text
+from cdm.language import WORD, decode_text, fold_text
 from cdm.paths import data_path
 
 logger = logging.getLogger("cdm.retrieval.extractor")
@@ -39,6 +40,13 @@ _LABEL_ONLY = re.compile(r"^(?:الرئيسية|الفرعية|main|sub)\W*$", r
 _MAIN_SERVICE = re.compile(r"^(.*?)\s*اسم الخدمة الرئيسية$")
 _SUB_SERVICE = re.compile(r"^(.*?)\s*اسم الخدمة الفرعية$")
 _MAX_HEADING = 160
+# A filled-in field of a service form, its label after it as right-to-left tables come out: no name of a service
+_FIELD_VALUE = re.compile(
+    r"(?:وصف الخدمة|نوع الخدمة|تصنيف الخدمة|قنوات تقديم الخدمة|مراكز الخدمة|مخرج الخدمة|فئات المتعاملين المستهدفة)$")
+_FORM_START = re.compile(r"وصف الخدمة")  # the first field of a form: a page that has it starts a service
+_AMOUNT = re.compile(r"\w\W*\s\d")  # a number after a word: a fee or a period, not a name (a list number comes first)
+_FOOT_LINES = 5
+_RUNNING_LINE = 5  # a line on this many pages is a running line or a field, not one service's name
 _MAX_UNPACKED_BYTES = 200 * 1024 * 1024
 # A line of a table of contents: a title, dots, a page number (on either side, in right-to-left text)
 _CONTENTS_LINE = re.compile(r"\.{5,}\s*\d+\s*$|^\s*\d+\s.*\.{5,}\s*$")
@@ -124,6 +132,36 @@ def _page_title(page: str, repeated: set) -> Optional[str]:
         if len(key) >= 5 and key not in repeated:
             return " ".join(line.split())[:_MAX_HEADING]
     return None
+
+
+def _name_key(line: str) -> str:
+    """A line as a name is compared: letters only, so list numbers, stretched letters and brackets do not matter."""
+    return " ".join(re.findall(r"[^\W\d_]+", fold_text(unicodedata.normalize("NFKC", line).replace("\u0640", ""))))
+
+
+def _page_titles(blocks: List[str], repeated: set, long_page: int) -> List[Tuple[Optional[str], bool]]:
+    """The title of each long page (None for a short one), and whether it was found away from the page's top.
+
+    Some guides print a service's name at the foot of its page. The page then opens with a filled-in field ('from the
+    company to individuals' + 'service type'), which became its name, and the fee on it no longer said which service it
+    was for. For such a page the name is read from the foot, and only when the same line stands elsewhere in the
+    document too; a page that only carries a form on has the name of the page before; otherwise it keeps its first line."""
+    count = Counter(key for block in blocks for key in {_name_key(line) for line in block.split("\n")} if key)
+    titles: List[Tuple[Optional[str], bool]] = []
+    before: Optional[str] = None
+    for block in blocks:
+        title = _page_title(block, repeated) if len(block) > long_page else None
+        named = None
+        if title and _FIELD_VALUE.search(title):
+            for line in reversed([line for line in block.split("\n") if line.strip()][-_FOOT_LINES:]):
+                if not 2 <= count[_name_key(line)] < _RUNNING_LINE or _FIELD_VALUE.search(line.strip()) or _AMOUNT.search(line):
+                    break
+                named = " ".join(line.split())[:_MAX_HEADING]  # the topmost line of a name printed over several
+            if named is None and not _FORM_START.search(block):
+                named = before
+        titles.append((named or title, named is not None))
+        before = named or (title if title and not _FIELD_VALUE.search(title) else None)
+    return titles
 
 
 def _repair_stretched_letters(text: str) -> str:
@@ -259,10 +297,12 @@ class DocumentExtractor:
             blocks = [section]
             if name is None and repeated:
                 blocks = [b for b in section.split("\n\n") if b.strip()]
-            for block in blocks:
-                title = name or (_page_title(block, repeated) if repeated and len(block) > chunk_size else None)
+            titles = _page_titles(blocks, repeated, chunk_size) if name is None and repeated else [(name, False)] * len(blocks)
+            for block, (title, elsewhere) in zip(blocks, titles):
                 for piece in DocumentExtractor._split_section(block, chunk_size, overlap):
-                    chunks.append(piece if title is None or title in " ".join(piece.split()) else f"{title}\n{piece}")
+                    # A passage is known by its first line, so a name from elsewhere on the page always goes first
+                    has_name = title is None or (title in " ".join(piece.split()) and not elsewhere)
+                    chunks.append(piece if has_name else f"{title}\n{piece}")
 
         if not chunks:
             chunks = [text[:chunk_size]]

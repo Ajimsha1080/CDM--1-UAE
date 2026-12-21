@@ -148,3 +148,45 @@ def test_a_form_label_run_into_a_name_is_not_shown_and_a_bare_label_is_not_a_ser
         f"{named}\nرسوم الخدمة 100 درهم", "قنوات تقديم الخدمة\nالموقع الإلكتروني"]}, tenant_id="t")
     names = {name: docs.plain_name(name) for _, name in docs.service_names("t")}
     assert names == {named: "توصيل الكهرباء بصفة دائمة من قبل الشركة للمنشآت الواقعة ضمن مناطق مخططة"}
+
+
+def _guide_page(first, foot, fee):
+    filler = "\n".join(f"خطوة رقم {i} من خطوات {foot} لدى الجهة المختصة" for i in range(14))
+    return f"دليل الخدمات\n{first}\n{filler}\nرسوم الخدمة {fee} درهم\n{foot}"
+
+
+def test_a_service_named_at_the_foot_of_its_page_keeps_its_fee():
+    """Seen in a real guide: each page opens with a filled-in field and prints the service's name last."""
+    from cdm.retrieval.document_extractor import DocumentExtractor
+
+    pages = ["1 .طلب توصيل سكن المواطن\n2 .المزارع والاستراحات\n3 .خدمة أخرى",
+             _guide_page("توصيل الكهرباء بصفة دائمة وصف الخدمة", "طلب توصيل سكن المواطن", 100),
+             _guide_page("من الشركة إلى الأفراد نوع الخدمة", "المزارع والاستراحات", 250),
+             _guide_page("توصيل الماء بصفة دائمة وصف الخدمة", "اسم لا يذكره الدليل في مكان آخر", 400)]
+    chunks = [c.content for c in DocumentExtractor.chunk_text("\n\n".join(pages), chunk_size=300, overlap=40)]
+    for name, fee in (("طلب توصيل سكن المواطن", 100), ("المزارع والاستراحات", 250)):
+        assert all(name in c for c in chunks if f"{fee} درهم" in c), (name, chunks)
+    assert not any(c.startswith(("من الشركة", "توصيل الكهرباء بصفة دائمة وصف")) for c in chunks)
+    assert all(c.split("\n", 1)[0] == "المزارع والاستراحات" for c in chunks if "خطوات المزارع والاستراحات" in c)
+    # A name found nowhere else is not trusted, and the page before is not blamed for this one's fee
+    assert not any("المزارع والاستراحات" in c for c in chunks if "400 درهم" in c)
+
+
+def test_a_page_that_only_carries_a_form_on_has_the_name_of_the_page_before():
+    from cdm.retrieval.document_extractor import _page_titles
+
+    first = "نقل عداد\n" + "خطوات النقل " * 60
+    field = "عن طريق الموقع الإلكتروني قنوات تقديم الخدمة\n" + "تفاصيل " * 100
+    assert _page_titles([first, field], set(), 300) == [("نقل عداد", False), ("نقل عداد", True)]
+    # A page that starts a form of its own is another service: it never takes the name of the page before
+    assert _page_titles([first, field + "\nوصف الخدمة"], set(), 300)[1] == ("عن طريق الموقع الإلكتروني قنوات تقديم الخدمة", False)
+
+
+def test_a_filled_in_field_is_not_offered_as_a_service():
+    from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
+
+    docs = DocumentKnowledgeRetriever(load_demo_documents=False)
+    docs.index_document({"doc_id": "g", "title": "دليل", "chunks": [
+        "من الشركة إلى الأفرادنوع الخدمة\nنص", "\\ التوصيلات الدائمةالخدمات الرئيسية\nنص",
+        "تغيير اسم المالكتقديم طلب الخدمة\nرسوم الخدمة 50 درهم"]}, tenant_id="t")
+    assert [docs.plain_name(name) for _, name in docs.service_names("t")] == ["تغيير اسم المالك"]
