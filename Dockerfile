@@ -67,6 +67,7 @@ COPY --chown=cdmuser:cdmuser sdk/ ./sdk/
 COPY --chown=cdmuser:cdmuser api/ ./api/
 COPY --chown=cdmuser:cdmuser scripts/docker_entrypoint.py ./scripts/docker_entrypoint.py
 COPY --chown=cdmuser:cdmuser scripts/backup.py ./scripts/backup.py
+COPY --chown=cdmuser:cdmuser scripts/backup_daily.py ./scripts/backup_daily.py
 
 ENV HF_HOME=/home/cdmuser/.cache/huggingface
 

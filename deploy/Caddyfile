@@ -1,0 +1,16 @@
+# HTTPS in front of CDM. Caddy gets and renews the certificate itself (Let's Encrypt) once CDM_DOMAIN points at
+# this server and ports 80 and 443 are open; with CDM_DOMAIN=localhost it uses a local certificate, for a trial run.
+{$CDM_DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy cdm-api:8000
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}

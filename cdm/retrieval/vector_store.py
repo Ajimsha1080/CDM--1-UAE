@@ -61,7 +61,7 @@ class PersistentVectorStore:
 
         counts = Counter(words)
         for word, count in counts.items():
-            h_int = int(hashlib.md5(word.encode("utf-8")).hexdigest(), 16)
+            h_int = int(hashlib.md5(word.encode("utf-8"), usedforsecurity=False).hexdigest(), 16)
             slot = h_int % self.dimension
             tf = 1.0 + math.log(count)
             vec[slot] += tf

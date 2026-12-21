@@ -137,13 +137,13 @@ class SemanticMemoryEmbedder:
 
         # Dimension 5: Domain identifier hash bucket
         domain = str(struct.get("domain", "general"))
-        domain_hash = int(hashlib.md5(domain.encode()).hexdigest(), 16) % 1000 / 1000.0
+        domain_hash = int(hashlib.md5(domain.encode(), usedforsecurity=False).hexdigest(), 16) % 1000 / 1000.0
         vec[5] = domain_hash
 
         # Dimensions 6..15: Word n-gram feature hashing over text
         words = fold_text(text).split()
         for idx, w in enumerate(words):
-            slot = 6 + (int(hashlib.md5(w.encode()).hexdigest(), 16) % (self.dim - 6))
+            slot = 6 + (int(hashlib.md5(w.encode(), usedforsecurity=False).hexdigest(), 16) % (self.dim - 6))
             vec[slot] += 1.0 / (idx + 1.0)
 
         # L2 Normalization to ensure valid cosine similarity calculations
