@@ -331,7 +331,11 @@ export interface RefundCase {
       rebuilding?: boolean;
     } | null;
     plan?: { best_for_goal: string; agrees_with_proposal: boolean; goal: { description?: string } } | null;
-    familiarity?: { unfamiliar: boolean; reasons: string[]; compared_with: number; reads_text?: string | null } | null;
+    familiarity?: {
+      unfamiliar: boolean; reasons: string[]; compared_with: number; reads_text?: string | null;
+      /** Each reason as a code and its numbers, so a screen can say it in its reader's language */
+      reason_details?: { code: string; [key: string]: string | number }[];
+    } | null;
     unfamiliar_review?: { done: boolean; reason?: string; differences?: string; leaning?: string; agrees_with_proposal?: boolean; reasoning?: string; check_first?: string[] } | null;
     neural_shadow?: { scores?: Record<string, number>; top_action?: string; agrees_with_rules?: boolean; unavailable?: string } | null;
   };

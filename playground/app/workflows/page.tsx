@@ -30,9 +30,22 @@ const when = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString() : "
 
 const percent = (p?: number) => (p == null ? "" : `${Math.round(p * 100)}%`);
 
+/** An unfamiliar-case reason in Arabic, from its code; null for a code this screen does not know (the English is shown). */
+const reasonInArabic = (d: { code: string; [key: string]: string | number }): string | null => {
+  const share = typeof d.share === "number" ? percent(d.share) : "";
+  switch (d.code) {
+    case "facts_unknown": return `${d.unknown} من ${d.total} وقائع غير معروفة.`;
+    case "facts_unknown_more_than_usual": return `${d.unknown} من ${d.total} وقائع غير معروفة، وهو أكثر مما كان عليه ${share} من الحالات السابقة.`;
+    case "record_value_never_seen": return `لم ترد القيمة '${d.value}' في السجل ${d.record} ضمن ${d.past_cases} حالة سابقة.`;
+    case "too_few_past_cases": return `عدد الحالات السابقة التي بُتّ فيها ${d.past_cases} فقط، ويلزم ${d.needed} حالة على الأقل للحكم.`;
+    case "far_from_past_cases": return `أبعد عن جميع الحالات السابقة مما يكون عليه ${share} من الحالات السابقة عن أقرب حالة لها.`;
+    default: return null;
+  }
+};
+
 /** What the learned parts think of this case. Advice only: the proposal comes from the rules, and you decide. */
 function Advice({ assessment, proposed }: { assessment: RefundCase["assessment"]; proposed: string }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { familiarity, predicted_outcomes: predicted, plan, neural_shadow: network, unfamiliar_review: review } = assessment;
   if (!familiarity && !predicted && !plan && !network?.scores) return null;
   return (
@@ -43,7 +56,10 @@ function Advice({ assessment, proposed }: { assessment: RefundCase["assessment"]
       </div>
       {familiarity?.unfamiliar && (
         <div role="alert" className="p-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]">
-          <b>{t("Unfamiliar case:", "حالة غير مألوفة:")}</b> {t("past cases are little guide here, so check it with extra care.", "الحالات السابقة لا تكفي للاسترشاد هنا، فيُرجى التحقق منها بعناية إضافية.")} {familiarity.reasons.join(" ")}
+          <b>{t("Unfamiliar case:", "حالة غير مألوفة:")}</b> {t("past cases are little guide here, so check it with extra care.", "الحالات السابقة لا تكفي للاسترشاد هنا، فيُرجى التحقق منها بعناية إضافية.")}{" "}
+          {lang === "ar"
+            ? familiarity.reasons.map((r, i) => (familiarity.reason_details?.[i] && reasonInArabic(familiarity.reason_details[i])) || r).join(" ")
+            : familiarity.reasons.join(" ")}
         </div>
       )}
       {review?.done && (

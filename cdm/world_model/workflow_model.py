@@ -57,6 +57,11 @@ NEAREST_SHOWN = 3  # past decided cases shown with an unfamiliar case, for the p
 FAMILIAR_SHARE = 0.99  # a new case is unfamiliar when it is farther from past cases than this share of past cases are
 MAX_REFERENCE_CASES = 5000  # the most recent decided cases a new case is compared with
 TEXT_DIMS = 32  # with a text encoder on: how many numbers a message's meaning is reduced to
+# The outcome models read only the first (widest) of them: each is learned once per action, and with a few hundred cases
+# 32 left them fitting noise. On made-up formal UAE Arabic letters whose wording decides the outcome, 16 learned from
+# the message in 3 of 3 runs at 360 cases (32: 1 of 3). The unfamiliar-case check keeps all 32: with 16 it missed
+# Emirati messages after formal ones (8% flagged, against 42%).
+MODEL_TEXT_DIMS = 16
 BACKGROUND_FROM = 500  # from this many decided cases, a workflow's model is rebuilt in the background
 MAX_CACHED_VECTORS = 200_000  # message vectors kept, so a message is encoded once
 MAX_PARALLEL_REBUILDS = 2  # background rebuilds running at once on a server; the others wait their turn
@@ -119,8 +124,11 @@ class _TextMeaning:
 class _Features:
     """Turns (facts, records, message, action) into numbers, fixed by the pack and scaled on the training cases."""
 
-    def __init__(self, pack: WorkflowPack, states: Sequence[State], meaning: Optional[_TextMeaning] = None):
+    def __init__(self, pack: WorkflowPack, states: Sequence[State], meaning: Optional[_TextMeaning] = None,
+                 text_dims: Optional[int] = None):
+        """text_dims: read only this many of the message's numbers, the widest first (all when None)."""
         self.meaning = meaning
+        self.text_dims = None if meaning is None else min(meaning.dims, text_dims if text_dims is not None else meaning.dims)
         self.questions = sorted(pack.questions)
         self.numbers = sorted(n for n, spec in pack.records.items() if spec.type in ("number", "integer"))
         self.flags = sorted(n for n, spec in pack.records.items() if spec.type == "boolean")
@@ -143,7 +151,7 @@ class _Features:
             value = records.get(name)
             vec += [1.0 if value is True else 0.0, 0.0 if isinstance(value, bool) else 1.0]
         if self.meaning is not None:
-            vec += self.meaning(text) if text else [0.0] * self.meaning.dims
+            vec += list(self.meaning(text))[:self.text_dims] if text else [0.0] * self.text_dims
         return vec
 
     def row(self, facts: Dict[str, str], records: Dict[str, Any], action: str, text: Optional[str] = None) -> List[float]:
@@ -422,6 +430,8 @@ class WorkflowWorldModel:
         meaning = _TextMeaning(embed, texts) if embed is not None and len(texts) >= MIN_CASES else None
         self.reads_text = (encoder or "text encoder") if meaning is not None and meaning.dims else None
         self.features = _Features(pack, [case_state(c) for c in usable], meaning if self.reads_text else None)
+        self.model_features = _Features(pack, [case_state(c) for c in usable], meaning if self.reads_text else None,
+                                        text_dims=MODEL_TEXT_DIMS)
         self._familiar = _Familiarity(
             self.features, [(*case_state(c), c.text) for c in reference],
             [{"facts": case_state(c)[0], "records": case_state(c)[1], "decided": c.human_action, "outcome": dict(c.outcome or {})} for c in reference],
@@ -431,15 +441,15 @@ class WorkflowWorldModel:
             rows = [c for c in usable if _known(c.outcome.get(name), kind)]
             if not rows:
                 continue
-            X = np.array([self.features.row(*case_state(c), c.human_action, c.text) for c in rows], dtype=np.float64)
+            X = np.array([self.model_features.row(*case_state(c), c.human_action, c.text) for c in rows], dtype=np.float64)
             y = np.array([float(c.outcome[name]) for c in rows], dtype=np.float64)
-            model = _OutcomeModel(name, kind, len(self.features.actions))
+            model = _OutcomeModel(name, kind, len(self.model_features.actions))
             model.train(X, np.array([c.human_action for c in rows], dtype=object), y)
             self.outcomes[name] = model
 
     def imagine(self, facts: Dict[str, str], records: Dict[str, Any], text: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """For each action, what tends to follow for a case like this. None when nothing is known yet."""
-        rows = {a: self.features.row(facts, records, a, text) for a in self.features.actions}
+        rows = {a: self.model_features.row(facts, records, a, text) for a in self.model_features.actions}
         actions: Dict[str, Dict[str, Any]] = {}
         for name, model in self.outcomes.items():
             for action, prediction in model.predict(rows).items():
@@ -501,21 +511,30 @@ class _Familiarity:
     def check(self, facts: Dict[str, str], records: Dict[str, Any], text: Optional[str] = None) -> Dict[str, Any]:
         unknown = sorted(q for q in self.features.questions if str(facts.get(q, "unknown")) not in ("yes", "no"))
         out: Dict[str, Any] = {"compared_with": self.n, "unknown_facts": unknown, "used_for_decision": False, "note": self.NOTE}
-        reasons = []
-        if self.features.questions and len(unknown) * 2 > len(self.features.questions):
+        reasons: List[str] = []
+        # Each reason also as a code and its numbers, so a screen can show it in the reader's language
+        details: List[Dict[str, Any]] = []
+        total = len(self.features.questions)
+        if self.features.questions and len(unknown) * 2 > total:
             if self.index is None:
-                reasons.append(f"{len(unknown)} of {len(self.features.questions)} facts are unknown.")
+                reasons.append(f"{len(unknown)} of {total} facts are unknown.")
+                details.append({"code": "facts_unknown", "unknown": len(unknown), "total": total})
             elif len(unknown) > self.unknown_limit:
                 reasons.append(
-                    f"{len(unknown)} of {len(self.features.questions)} facts are unknown, more than on "
+                    f"{len(unknown)} of {total} facts are unknown, more than on "
                     f"{FAMILIAR_SHARE:.0%} of past cases."
                 )
+                details.append({"code": "facts_unknown_more_than_usual", "unknown": len(unknown), "total": total,
+                                "share": FAMILIAR_SHARE})
         for name, counts in self.categories.items():
             value = _category(records.get(name))
             if value is not None and value not in counts:
                 reasons.append(f"{name} '{str(records.get(name)).strip()}' was never seen in the {sum(counts.values())} past cases.")
+                details.append({"code": "record_value_never_seen", "record": name, "value": str(records.get(name)).strip(),
+                                "past_cases": sum(counts.values())})
         if self.index is None:
             reasons.append(f"Only {self.n} past decided cases; at least {MIN_CASES} are needed to judge.")
+            details.append({"code": "too_few_past_cases", "past_cases": self.n, "needed": MIN_CASES})
         else:
             x = np.array([self.features.state(facts, records, text)], dtype=np.float64)
             distances, nearest = self.index.kneighbors(x, n_neighbors=min(NEAREST_SHOWN, self.n))
@@ -523,6 +542,7 @@ class _Familiarity:
             out.update({"nearest_distance": round(distance, 4), "usual_limit": round(self.limit, 4)})
             if distance > self.limit + 1e-9:
                 reasons.append(f"Farther from every past case than {FAMILIAR_SHARE:.0%} of past cases are from their nearest one.")
+                details.append({"code": "far_from_past_cases", "share": FAMILIAR_SHARE})
             if reasons and self.decided:
                 # The closest past cases anyway: what people decided there, and what followed
                 out["nearest_cases"] = [
@@ -530,6 +550,7 @@ class _Familiarity:
                 ]
         out["unfamiliar"] = bool(reasons)
         out["reasons"] = reasons
+        out["reason_details"] = details
         return out
 
     def _unknown_count(self, facts: Dict[str, str]) -> int:

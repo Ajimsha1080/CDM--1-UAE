@@ -156,3 +156,19 @@ def test_a_text_record_where_values_rarely_repeat_is_not_treated_as_categories(s
         _add(store, PLAN, _facts("yes", "yes"), {"resolved": True}, records={**RECORDS, "product": product})
     model = WorkflowWorldModel(_with_product(), store.trainable("a", workflow="loan_hardship"))
     assert model.familiarity(_facts("yes", "yes"), {**RECORDS, "product": "Student loan"})["unfamiliar"] is False
+
+
+def test_each_unfamiliar_reason_comes_with_a_code_a_screen_can_show_in_its_own_language(store):
+    """The Arabic staff screen shows each reason from its code and numbers, not from the English sentence."""
+    for i in range(40):
+        _add(store, PLAN, _facts("yes", "yes" if i % 2 else "no"), {"resolved": i % 2 == 1})
+    model = _model(store)
+    assert model.familiarity(_facts("yes", "yes"), RECORDS)["reason_details"] == []
+    vague = model.familiarity(_facts("yes", "unknown", disputes="unknown"), RECORDS)
+    assert [d["code"] for d in vague["reason_details"]][0] == "facts_unknown_more_than_usual"
+    assert len(vague["reason_details"]) == len(vague["reasons"])
+    assert vague["reason_details"][0]["unknown"] == 2 and vague["reason_details"][0]["share"] == 0.99
+    far = model.familiarity(_facts("yes", "yes"), {**RECORDS, "balance": 900000.0})
+    assert {"code": "far_from_past_cases", "share": 0.99} in far["reason_details"]
+    fresh = WorkflowWorldModel(LOAN, []).familiarity(_facts("yes", "yes"), RECORDS)
+    assert fresh["reason_details"] == [{"code": "too_few_past_cases", "past_cases": 0, "needed": 20}]
