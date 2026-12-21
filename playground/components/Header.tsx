@@ -5,6 +5,7 @@ import { StatusBadge } from "./StatusBadge";
 import { cdmApi } from "../lib/cdm-api";
 import { Key, ShieldCheck, Check, Terminal, ExternalLink, Menu } from "lucide-react";
 import { useMobileNav } from "./MobileNavContext";
+import { LanguageToggle } from "./LanguageContext";
 
 export function Header() {
   const { toggle } = useMobileNav();
@@ -72,6 +73,8 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-3">
+        <LanguageToggle />
+
         {/* Status indicator */}
         <StatusBadge />
 

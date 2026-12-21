@@ -3,6 +3,7 @@ import "./globals.css";
 import { Sidebar } from "../components/Sidebar";
 import { Header } from "../components/Header";
 import { MobileNavProvider } from "../components/MobileNavContext";
+import { LanguageProvider } from "../components/LanguageContext";
 
 export const metadata: Metadata = {
   title: "CDM-1 Developer Platform",
@@ -17,6 +18,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full bg-[#FAF9F5] text-[#1A1816]">
       <body className="h-full flex antialiased selection:bg-[#EAE6DC] selection:text-[#1A1816] overflow-hidden font-sans bg-[#FAF9F5] text-[#1A1816]">
+        <LanguageProvider>
         <MobileNavProvider>
           <Sidebar />
           <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#FAF9F5]">
@@ -26,6 +28,7 @@ export default function RootLayout({
             </main>
           </div>
         </MobileNavProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

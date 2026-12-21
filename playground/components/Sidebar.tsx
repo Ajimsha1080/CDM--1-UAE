@@ -21,65 +21,76 @@ import {
   Layers,
 } from "lucide-react";
 import { useMobileNav } from "./MobileNavContext";
+import { useLanguage } from "./LanguageContext";
 import { cdmApi } from "../lib/cdm-api";
 
 const NAV_ITEMS = [
   {
     name: "Dashboard",
+    ar: "لوحة المعلومات",
     href: "/",
     icon: LayoutDashboard,
     badge: null,
   },
   {
     name: "Cognitive Q&A",
+    ar: "الأسئلة المعرفية",
     href: "/chat",
     icon: MessageSquareText,
     badge: "New",
   },
   {
     name: "Cognitive Loop",
+    ar: "الحلقة المعرفية",
     href: "/cognitive",
     icon: Cpu,
     badge: "Core",
   },
   {
     name: "Decision Explorer",
+    ar: "مستكشف القرارات",
     href: "/decisions",
     icon: GitBranch,
     badge: "Multi-Task",
   },
   {
     name: "Agent Runs",
+    ar: "مهام الوكيل",
     href: "/agent",
     icon: Bot,
     badge: "Control",
   },
   {
     name: "Refund Review",
+    ar: "مراجعة المبالغ المستردة",
     href: "/refunds",
     icon: ReceiptText,
     badge: null,
   },
   {
     name: "Workflows & LLM",
+    ar: "مسارات العمل والنموذج اللغوي",
     href: "/workflows",
     icon: Layers,
     badge: "Any domain",
   },
   {
     name: "Service Answers",
+    ar: "إجابات الخدمات",
     href: "/answers",
     icon: BookOpen,
     badge: "New",
   },
   {
     name: "Memory Store",
+    ar: "مخزن الذاكرة",
     href: "/memory",
     icon: Database,
     badge: null,
   },
   {
     name: "Diagnostics",
+    ar: "التشخيص",
     href: "/diagnostics",
     icon: Activity,
     badge: null,
@@ -95,6 +106,7 @@ export function Sidebar() {
   );
   const apiHost = apiBase.replace(/^https?:\/\//, "");
   const { isOpen, close } = useMobileNav();
+  const { t } = useLanguage();
 
   useEffect(() => {
     const measure = async () => {
@@ -126,7 +138,7 @@ export function Sidebar() {
             </span>
           </div>
           <div className="text-[11px] text-[#78716C] font-sans tracking-tight">
-            Cognitive Architecture
+            {t("Cognitive Architecture", "منظومة القرار المعرفي")}
           </div>
         </Link>
         {/* Mobile close button */}
@@ -142,7 +154,7 @@ export function Sidebar() {
       {/* Navigation Links */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         <div className="px-3 pb-2 text-[10px] font-mono font-semibold uppercase tracking-widest text-[#A8A29E]">
-          Workspaces
+          {t("Workspaces", "مساحات العمل")}
         </div>
         {NAV_ITEMS.map((item) => {
           const isActive = pathname === item.href;
@@ -165,7 +177,7 @@ export function Sidebar() {
                   }`}
                   strokeWidth={1.75}
                 />
-                <span className="tracking-tight">{item.name}</span>
+                <span className="tracking-tight">{t(item.name, item.ar)}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 {item.badge && (
@@ -185,7 +197,7 @@ export function Sidebar() {
         })}
 
         <div className="pt-6 px-3 pb-2 text-[10px] font-mono font-semibold uppercase tracking-widest text-[#A8A29E]">
-          Documentation
+          {t("Documentation", "التوثيق")}
         </div>
         <a
           href={`${apiBase}/docs`}
@@ -195,9 +207,9 @@ export function Sidebar() {
         >
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-4 h-4 text-[#78716C]" strokeWidth={1.75} />
-            <span>FastAPI Reference</span>
+            <span>{t("FastAPI Reference", "مرجع واجهة البرمجة")}</span>
           </div>
-          <ChevronRight className="w-3.5 h-3.5 text-[#A8A29E]" strokeWidth={1.75} />
+          <ChevronRight className="w-3.5 h-3.5 text-[#A8A29E] rtl:rotate-180" strokeWidth={1.75} />
         </a>
       </nav>
 
@@ -210,10 +222,10 @@ export function Sidebar() {
             />
             {apiHost}
           </span>
-          <span className="text-[#78716C]">{!checked ? "Checking…" : latency === null ? "API unreachable" : `${latency}ms latency`}</span>
+          <span className="text-[#78716C]">{!checked ? t("Checking…", "جارٍ التحقق…") : latency === null ? t("API unreachable", "تعذّر الوصول إلى الخادم") : t(`${latency}ms latency`, `زمن الاستجابة ${latency} مللي ثانية`)}</span>
         </div>
         <div className="p-2.5 rounded-xl bg-white border border-[#E5E1D6] text-[10px] text-[#57534E] leading-relaxed font-sans flex items-center justify-between shadow-xs">
-          <span className="font-medium text-[#292524]">Rules core • workflow networks in shadow</span>
+          <span className="font-medium text-[#292524]">{t("Rules core • workflow networks in shadow", "القرار للقواعد • الشبكات للاسترشاد فقط")}</span>
           <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" strokeWidth={1.75} />
         </div>
       </div>
@@ -223,7 +235,7 @@ export function Sidebar() {
   return (
     <>
       {/* Desktop Sticky Sidebar (Visible md and above) */}
-      <aside className="hidden md:flex w-64 flex-shrink-0 bg-[#FBFBFA] border-r border-[#EAE7DF] flex-col h-screen sticky top-0 text-[#1C1917] select-none z-30">
+      <aside className="hidden md:flex w-64 flex-shrink-0 bg-[#FBFBFA] border-e border-[#EAE7DF] flex-col h-screen sticky top-0 text-[#1C1917] select-none z-30">
         {navigationContent}
       </aside>
 
@@ -238,7 +250,7 @@ export function Sidebar() {
           />
 
           {/* Drawer Panel */}
-          <aside className="relative w-72 max-w-[80vw] bg-[#FBFBFA] flex flex-col h-full z-10 shadow-2xl border-r border-[#EAE7DF] select-none">
+          <aside className="relative w-72 max-w-[80vw] bg-[#FBFBFA] flex flex-col h-full z-10 shadow-2xl border-e border-[#EAE7DF] select-none">
             {navigationContent}
           </aside>
         </div>
