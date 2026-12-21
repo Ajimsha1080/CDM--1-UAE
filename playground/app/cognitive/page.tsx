@@ -8,24 +8,8 @@ import {
   CognitiveProcessResponse,
 } from "../../lib/cdm-api";
 import { TraceVisualizer } from "../../components/TraceVisualizer";
-import {
-  Play,
-  Sparkles,
-  Plus,
-  Code2,
-  Brain,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  Copy,
-  Check,
-  Layers,
-  ShieldAlert,
-  ArrowRight,
-  ChevronRight,
-  Sliders,
-  Cpu,
-} from "lucide-react";
+import { Play, Plus, Code2, Brain, AlertCircle, Copy, Check, ShieldAlert } from "lucide-react";
+import { useLanguage } from "../../components/LanguageContext";
 
 const EXAMPLES: Record<string, Partial<CognitiveProcessRequest>> = {
   financial_fraud: {
@@ -88,6 +72,7 @@ const EXAMPLES: Record<string, Partial<CognitiveProcessRequest>> = {
 };
 
 function CognitivePlaygroundContent() {
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [text, setText] = useState("");
   const [task, setTask] = useState("choice");
@@ -97,9 +82,7 @@ function CognitivePlaygroundContent() {
   const [prohibited, setProhibited] = useState<string[]>([]);
   const [newProhibited, setNewProhibited] = useState("");
   const [goals, setGoals] = useState<string[]>([]);
-  const [newGoal, setNewGoal] = useState("");
   const [constraints, setConstraints] = useState<string[]>([]);
-  const [newConstraint, setNewConstraint] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<CognitiveProcessResponse | null>(null);
@@ -125,22 +108,22 @@ function CognitivePlaygroundContent() {
 
   useEffect(() => {
     const exKey = searchParams.get("example") || "financial_fraud";
-    loadExample(exKey);
+    Promise.resolve().then(() => loadExample(exKey));
   }, [searchParams]);
 
   const handleRun = async () => {
     if (!text.trim()) {
-      setError("Please provide a task narrative or query text.");
+      setError(t("Please provide a task narrative or query text.", "يُرجى إدخال وصف المهمة."));
       return;
     }
 
-    let parsedFeatures: Record<string, any> = {};
+    let parsedFeatures: Record<string, unknown> = {};
     try {
       if (featuresJson.trim()) {
         parsedFeatures = JSON.parse(featuresJson);
       }
     } catch {
-      setError("Structured Features must be valid JSON.");
+      setError(t("Structured Features must be valid JSON.", "يجب أن تكون البيانات المنظمة بصيغة JSON صحيحة."));
       return;
     }
 
@@ -159,8 +142,8 @@ function CognitivePlaygroundContent() {
         session_id: "playground_session_" + Date.now().toString(36),
       });
       setResult(res);
-    } catch (err: any) {
-      setError(err.message || "Failed to execute cognitive pipeline");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || t("Failed to execute cognitive pipeline", "تعذّر تنفيذ المهمة."));
     } finally {
       setLoading(false);
     }
@@ -180,20 +163,20 @@ function CognitivePlaygroundContent() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-[#1C1917] tracking-tight">
-              Cognitive Engine Playground
+              {t("Cognitive Engine Playground", "ساحة تجربة المحرك")}
             </h1>
             <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full luxury-pill-neutral">
               POST /v1/cognitive/process
             </span>
           </div>
           <p className="text-xs text-[#78716C] mt-1.5 leading-relaxed">
-            Full 5-stage loop: Perception, Working Memory, Reasoner, Planning Engine, and Safety Verifier.
+            {t("Full 5-stage loop: Perception, Working Memory, Reasoner, Planning Engine, and Safety Verifier.", "خمس مراحل: الفهم، والذاكرة، والتحليل، والتخطيط، والتحقق من السلامة.")}
           </p>
         </div>
 
         {/* Quick Example Presets */}
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-[#A8A29E] uppercase tracking-wider">Presets:</span>
+          <span className="text-[11px] font-mono text-[#A8A29E] uppercase tracking-wider">{t("Presets:", "أمثلة جاهزة:")}</span>
           <button
             onClick={() => loadExample("financial_fraud")}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition ${
@@ -202,7 +185,7 @@ function CognitivePlaygroundContent() {
                 : "bg-white hover:bg-[#F7F5EE] border-[#E8E5DC] text-[#44403C]"
             }`}
           >
-            Financial Wire
+            {t("Financial Wire", "تحويل مالي")}
           </button>
           <button
             onClick={() => loadExample("infra_incident")}
@@ -212,7 +195,7 @@ function CognitivePlaygroundContent() {
                 : "bg-white hover:bg-[#F7F5EE] border-[#E8E5DC] text-[#44403C]"
             }`}
           >
-            Cloud Incident
+            {t("Cloud Incident", "عطل سحابي")}
           </button>
           <button
             onClick={() => loadExample("medical_triage")}
@@ -222,7 +205,7 @@ function CognitivePlaygroundContent() {
                 : "bg-white hover:bg-[#F7F5EE] border-[#E8E5DC] text-[#44403C]"
             }`}
           >
-            Medical Triage
+            {t("Medical Triage", "فرز طبي")}
           </button>
         </div>
       </div>
@@ -236,10 +219,10 @@ function CognitivePlaygroundContent() {
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-[#1C1917] flex items-center gap-1.5">
                 <span className="w-4 h-4 rounded-full bg-[#F7F5EE] border border-[#E8E5DC] text-[#78716C] text-[10px] font-mono flex items-center justify-center font-bold">1</span>
-                Task Narrative & Context
+                {t("Task Narrative & Context", "وصف المهمة وسياقها")}
               </label>
               <span className="text-[10px] text-[#A8A29E] font-mono">
-                {text.length} / 8192 chars
+                {text.length}{" "}{t("/ 8192 chars", "/ 8192 حرفاً")}
               </span>
             </div>
             <textarea
@@ -247,7 +230,7 @@ function CognitivePlaygroundContent() {
               dir="auto"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Describe the operational scenario, agent prompt, or incident..."
+              placeholder={t("Describe the operational scenario, agent prompt, or incident...", "صف الحالة أو المهمة أو الحادثة...")}
               className="w-full text-xs p-3 rounded-lg luxury-input placeholder:text-[#A8A29E] leading-relaxed resize-y"
             />
           </div>
@@ -258,7 +241,7 @@ function CognitivePlaygroundContent() {
               <label className="text-xs font-semibold text-[#1C1917] flex items-center gap-1.5">
                 <span className="w-4 h-4 rounded-full bg-[#F7F5EE] border border-[#E8E5DC] text-[#78716C] text-[10px] font-mono flex items-center justify-center font-bold">2</span>
                 <Code2 className="w-3.5 h-3.5 text-[#78716C]" strokeWidth={1.75} />
-                Structured Features (Tabular JSON)
+                {t("Structured Features (Tabular JSON)", "البيانات المنظمة (JSON)")}
               </label>
             </div>
             <textarea
@@ -278,10 +261,10 @@ function CognitivePlaygroundContent() {
               <label className="text-xs font-semibold text-[#1C1917] flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <span className="w-4 h-4 rounded-full bg-[#F7F5EE] border border-[#E8E5DC] text-[#78716C] text-[10px] font-mono flex items-center justify-center font-bold">3</span>
-                  Candidate Actions
+                  {t("Candidate Actions", "الإجراءات المتاحة")}
                 </span>
                 <span className="text-[10px] text-[#78716C] font-mono">
-                  {candidates.length} options
+                  {candidates.length}{" "}{t("options", "خيارات")}
                 </span>
               </label>
               <div className="flex gap-2">
@@ -296,7 +279,7 @@ function CognitivePlaygroundContent() {
                       setNewCandidate("");
                     }
                   }}
-                  placeholder="e.g. act_isolate_node"
+                  placeholder={t("e.g. act_isolate_node", "مثال: act_isolate_node")}
                   className="flex-1 text-xs px-3 py-1.5 rounded-lg luxury-input font-mono"
                 />
                 <button
@@ -337,10 +320,10 @@ function CognitivePlaygroundContent() {
                 <span className="flex items-center gap-1.5">
                   <span className="w-4 h-4 rounded-full bg-[#FFF1F2] border border-[#FECDD3] text-[#9F1239] text-[10px] font-mono flex items-center justify-center font-bold">4</span>
                   <ShieldAlert className="w-3.5 h-3.5 text-[#9F1239]" strokeWidth={1.75} />
-                  Prohibited Actions (Safety Constraints)
+                  {t("Prohibited Actions (Safety Constraints)", "الإجراءات المحظورة (ضوابط السلامة)")}
                 </span>
                 <span className="text-[10px] text-[#9F1239] font-mono">
-                  {prohibited.length} barred
+                  {prohibited.length}{" "}{t("barred", "محظورة")}
                 </span>
               </label>
               <div className="flex gap-2">
@@ -355,7 +338,7 @@ function CognitivePlaygroundContent() {
                       setNewProhibited("");
                     }
                   }}
-                  placeholder="e.g. act_reboot_host"
+                  placeholder={t("e.g. act_reboot_host", "مثال: act_reboot_host")}
                   className="flex-1 text-xs px-3 py-1.5 rounded-lg luxury-input font-mono"
                 />
                 <button
@@ -400,12 +383,12 @@ function CognitivePlaygroundContent() {
             {loading ? (
               <>
                 <Brain className="w-4 h-4 animate-spin" strokeWidth={1.75} />
-                Executing Cognitive Engine Loop...
+                {t("Executing Cognitive Engine Loop...", "جارٍ التنفيذ...")}
               </>
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" strokeWidth={1.75} />
-                Execute POST /v1/cognitive/process
+                {t("Execute POST /v1/cognitive/process", "تنفيذ POST /v1/cognitive/process")}
               </>
             )}
           </button>
@@ -430,7 +413,7 @@ function CognitivePlaygroundContent() {
                     : "text-[#78716C] hover:text-[#1C1917] hover:bg-[#F7F5EE]"
                 }`}
               >
-                Cognitive Execution Trace
+                {t("Cognitive Execution Trace", "خطوات التنفيذ")}
               </button>
               <button
                 onClick={() => setActiveTab("json")}
@@ -440,21 +423,21 @@ function CognitivePlaygroundContent() {
                     : "text-[#78716C] hover:text-[#1C1917] hover:bg-[#F7F5EE]"
                 }`}
               >
-                Raw API Response
+                {t("Raw API Response", "الاستجابة الأصلية")}
               </button>
             </div>
 
             {result && (
               <div className="flex items-center gap-3">
                 <span className="text-xs font-mono text-[#78716C]">
-                  Latency: <span className="font-semibold text-[#1C1917]">{result.latency_ms} ms</span>
+                  {t("Latency:", "زمن الاستجابة:")}{" "}<span className="font-semibold text-[#1C1917]">{result.latency_ms}{" "}{t("ms", "مللي ثانية")}</span>
                 </span>
                 <button
                   onClick={handleCopyJson}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#E8E5DC] bg-white text-xs text-[#44403C] hover:bg-[#F7F5EE] transition cursor-pointer"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-[#166534]" strokeWidth={1.75} /> : <Copy className="w-3.5 h-3.5 text-[#78716C]" strokeWidth={1.75} />}
-                  <span>{copied ? "Copied" : "Copy"}</span>
+                  <span>{copied ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}</span>
                 </button>
               </div>
             )}
@@ -465,9 +448,9 @@ function CognitivePlaygroundContent() {
           ) : (
             <div className="p-4 bg-white border border-[#E8E5DC] rounded-xl font-mono text-xs overflow-x-auto max-h-[600px] text-[#1C1917] shadow-sm">
               {result ? (
-                <pre>{JSON.stringify(result, null, 2)}</pre>
+                <pre dir="ltr">{JSON.stringify(result, null, 2)}</pre>
               ) : (
-                <div className="text-[#A8A29E] italic py-8 text-center">No execution output yet. Execute a task to view the response payload.</div>
+                <div className="text-[#A8A29E] italic py-8 text-center">{t("No execution output yet. Execute a task to view the response payload.", "لا توجد نتائج بعد. نفّذ مهمة لعرض الاستجابة.")}</div>
               )}
             </div>
           )}
@@ -478,8 +461,9 @@ function CognitivePlaygroundContent() {
 }
 
 export default function CognitivePlaygroundPage() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-[#78716C]">Loading Cognitive Playground...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-[#78716C]">{t("Loading Cognitive Playground...", "جارٍ التحميل...")}</div>}>
       <CognitivePlaygroundContent />
     </Suspense>
   );

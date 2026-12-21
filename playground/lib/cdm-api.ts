@@ -33,7 +33,7 @@ export interface MissedQuestion {
 
 export interface DecisionRequest {
   text: string;
-  structured_features?: Record<string, any>;
+  structured_features?: Record<string, unknown>;
   task?: "binary" | "choice" | "score" | "predict" | "priority" | "risk";
   candidates?: string[];
   prohibited_actions?: string[];
@@ -48,7 +48,7 @@ export interface DecisionResponse {
   decision_id: string;
   model: string;
   task: string;
-  decision: any;
+  decision: unknown;
   confidence: number;
   calibrated: boolean;
   score?: number | null;
@@ -67,7 +67,7 @@ export interface DecisionResponse {
 
 export interface CognitiveProcessRequest {
   text: string;
-  structured_features?: Record<string, any>;
+  structured_features?: Record<string, unknown>;
   task?: string;
   candidates?: string[];
   prohibited_actions?: string[];
@@ -78,10 +78,10 @@ export interface CognitiveProcessRequest {
 
 export interface CognitiveProcessResponse {
   execution_id: string;
-  decision: any;
+  decision: unknown;
   request_id?: string;
   execution_status?: "authorized" | "proposed" | "needs_approval" | "abstained" | "rejected" | string;
-  proposed_decision?: any;
+  proposed_decision?: unknown;
   execution_authorized?: boolean;
   abstention_status?: "none" | "abstained" | "policy_rejection" | "uncertainty" | "missing_evidence" | string;
   abstention_reason?: string | null;
@@ -112,15 +112,15 @@ export interface CognitiveProcessResponse {
     verification_status: string;
     checks: Array<{ check: string; passed: boolean }>;
   };
-  supporting_evidence?: Record<string, any>;
+  supporting_evidence?: Record<string, unknown>;
   cognitive_trace?: Array<{
     stage_name: string;
     execution_status: string;
     duration_ms: number;
-    inputs: Record<string, any>;
-    outputs: Record<string, any>;
-    errors: string[];
-    [key: string]: any;
+    inputs?: Record<string, unknown>;
+    outputs?: Record<string, unknown>;
+    errors?: string[];
+    [key: string]: unknown;
   }>;
   errors?: string[];
   is_calibrated?: boolean;
@@ -135,17 +135,17 @@ export interface CognitiveProcessResponse {
   limitations?: string[];
   important_assumptions?: string[];
   recommended_next_steps?: string[];
-  retrieved_external_facts?: Array<Record<string, any>>;
-  alternatives?: Array<Record<string, any>> | null;
+  retrieved_external_facts?: Array<Record<string, unknown>>;
+  alternatives?: Array<Record<string, unknown>> | null;
   used_neural_inference?: boolean;
-  predicted_outcomes: Record<string, any>;
+  predicted_outcomes: Record<string, unknown>;
   selected_plan?: {
     plan_id: string;
     goal: string;
     steps: Array<{
       step_id: string;
       action: string;
-      parameters?: Record<string, any>;
+      parameters?: Record<string, unknown>;
       estimated_risk?: number;
       requires_approval?: boolean;
     }>;
@@ -156,15 +156,15 @@ export interface CognitiveProcessResponse {
     requires_human_approval?: boolean;
     required_approver_role?: string | null;
   } | null;
-  plan?: Record<string, any> | null;
+  plan?: Record<string, unknown> | null;
   reasoning_evidence: {
     rule_activations?: Array<{ rule_id: string; weight: number; matched_text?: string }>;
     perceived_entities?: string[];
     risk_factors?: string[];
     safety_violations?: string[];
-    [key: string]: any;
+    [key: string]: unknown;
   };
-  world_state_summary: Record<string, any>;
+  world_state_summary: Record<string, unknown>;
   abstain: boolean;
   execution_recommendation: string;
   embedding_mode?: string;
@@ -174,10 +174,10 @@ export interface CognitiveProcessResponse {
 export interface AgentRunStep {
   step: number;
   tool: string;
-  arguments?: Record<string, any>;
+  arguments?: Record<string, unknown>;
   gate_decision?: string;
   success?: boolean | null;
-  output?: any;
+  output?: unknown;
   error?: string | null;
   approved_by?: string;
   decision_provenance?: { risk_estimate?: number | null } | null;
@@ -209,7 +209,7 @@ export interface AgentRunResponse {
   history: AgentRunStep[];
   pending_action?: {
     tool: string;
-    arguments: Record<string, any>;
+    arguments: Record<string, unknown>;
     reason?: string;
   } | null;
   pending_reason?: string | null;
@@ -224,7 +224,7 @@ export interface CreateAgentRunRequest {
   cost_budget_usd?: number;
   tenant_policies?: string[];
   prohibited_actions?: string[];
-  verification_spec?: Record<string, any>;
+  verification_spec?: Record<string, unknown>;
   auto_run?: boolean;
 }
 
@@ -274,9 +274,9 @@ export interface WorldStateResponse {
   world_state: {
     active_goals?: string[];
     active_constraints?: string[];
-    observed_facts?: Record<string, any>;
-    entity_states?: Record<string, any>;
-    metrics?: Record<string, any>;
+    observed_facts?: Record<string, unknown>;
+    entity_states?: Record<string, unknown>;
+    metrics?: Record<string, unknown>;
   };
 }
 
@@ -315,7 +315,13 @@ export interface ReadinessResponse {
 export interface RefundCase {
   case_id: string;
   text: string;
-  details: Record<string, any>;
+  details: {
+    amount?: number | null;
+    days_since_delivery?: number | null;
+    refunds_last_year?: number | null;
+    actions?: string[];
+    [key: string]: unknown;
+  };
   assessment: {
     reasons: string[];
     missing: string[];
@@ -454,8 +460,36 @@ export interface Autonomy {
   name: "shadow" | "suggest" | "auto_eligible" | string;
   acts_alone: boolean;
   next_level_needs: Record<string, string[]>;
-  evidence: Record<string, any>;
+  evidence: Record<string, unknown>;
 }
+
+export interface SessionSummary {
+  session_id: string;
+  title: string;
+}
+
+export interface DocumentSummary {
+  doc_id: string;
+  filename: string;
+  file_type: string;
+  file_size_bytes: number;
+  chunk_count: number;
+  sha256_hash: string;
+}
+
+export interface DocumentHit {
+  passage_id: string;
+  doc_id: string;
+  title: string;
+  content: string;
+  relevance_score: number;
+}
+
+/** One server-sent event of /v1/cognitive/process/stream. */
+export type CognitiveStreamEvent =
+  | { event: "stage_start"; stage: string }
+  | { event: "stage_complete"; stage: string; duration_ms: number; status: string }
+  | ({ event: "final_result" } & Partial<CognitiveProcessResponse>);
 
 class CDMApiClient {
   private baseUrl: string;
@@ -569,10 +603,18 @@ class CDMApiClient {
       }
 
       return (await response.json()) as T;
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearTimeout(timeoutId);
-      if (err.name === "AbortError") {
+      if (err instanceof Error && err.name === "AbortError") {
         throw new Error(`Request to ${endpoint} timed out after 30 seconds.`);
+      }
+      if (err instanceof TypeError) {
+        // fetch's own error, whose wording differs between browsers ("Failed to fetch")
+        throw new Error(
+          typeof document !== "undefined" && document.documentElement.lang === "ar"
+            ? "تعذّر الاتصال بالخادم."
+            : "The server could not be reached.",
+        );
       }
       throw err;
     }
@@ -594,7 +636,7 @@ class CDMApiClient {
     return res.json();
   }
 
-  public async getVersion(): Promise<Record<string, any>> {
+  public async getVersion(): Promise<Record<string, unknown>> {
     const res = await fetch(`${this.baseUrl}/v1/version`);
     if (!res.ok) throw new Error("Failed to fetch version info");
     return res.json();
@@ -650,8 +692,8 @@ class CDMApiClient {
 
   public async processCognitiveStream(
     req: CognitiveProcessRequest,
-    onEvent: (event: any) => void,
-    onError: (err: any) => void,
+    onEvent: (event: CognitiveStreamEvent) => void,
+    onError: (err: unknown) => void,
     onDone: () => void
   ): Promise<void> {
     const apiKey = await this.getOrFetchDevKey();
@@ -718,29 +760,29 @@ class CDMApiClient {
   }
 
   // Sessions Lifecycle (Section 3)
-  public async listSessions(limit = 50): Promise<any[]> {
-    return this.request<any[]>(`/v1/sessions?limit=${limit}`);
+  public async listSessions(limit = 50): Promise<SessionSummary[]> {
+    return this.request<SessionSummary[]>(`/v1/sessions?limit=${limit}`);
   }
 
-  public async createSession(data: { session_id?: string; user_id?: string; title?: string } = {}): Promise<any> {
-    return this.request<any>("/v1/sessions", {
+  public async createSession(data: { session_id?: string; user_id?: string; title?: string } = {}): Promise<unknown> {
+    return this.request<unknown>("/v1/sessions", {
       method: "POST",
       body: JSON.stringify(data),
     });
   }
 
-  public async getSessionDetails(sessionId: string): Promise<any> {
-    return this.request<any>(`/v1/sessions/${encodeURIComponent(sessionId)}`);
+  public async getSessionDetails(sessionId: string): Promise<unknown> {
+    return this.request<unknown>(`/v1/sessions/${encodeURIComponent(sessionId)}`);
   }
 
-  public async deleteSession(sessionId: string): Promise<any> {
-    return this.request<any>(`/v1/sessions/${encodeURIComponent(sessionId)}`, {
+  public async deleteSession(sessionId: string): Promise<unknown> {
+    return this.request<unknown>(`/v1/sessions/${encodeURIComponent(sessionId)}`, {
       method: "DELETE",
     });
   }
 
   // Document Intelligence (Section 5)
-  public async uploadDocument(file: File): Promise<any> {
+  public async uploadDocument(file: File): Promise<DocumentSummary> {
     const apiKey = await this.getOrFetchDevKey();
     const url = `${this.baseUrl}/v1/documents/upload`;
     const formData = new FormData();
@@ -782,22 +824,22 @@ class CDMApiClient {
     return await response.json();
   }
 
-  public async listDocuments(): Promise<any[]> {
-    return this.request<any[]>("/v1/documents");
+  public async listDocuments(): Promise<DocumentSummary[]> {
+    return this.request<DocumentSummary[]>("/v1/documents");
   }
 
-  public async getDocument(docId: string): Promise<any> {
-    return this.request<any>(`/v1/documents/${encodeURIComponent(docId)}`);
+  public async getDocument(docId: string): Promise<unknown> {
+    return this.request<unknown>(`/v1/documents/${encodeURIComponent(docId)}`);
   }
 
-  public async deleteDocument(docId: string): Promise<any> {
-    return this.request<any>(`/v1/documents/${encodeURIComponent(docId)}`, {
+  public async deleteDocument(docId: string): Promise<unknown> {
+    return this.request<unknown>(`/v1/documents/${encodeURIComponent(docId)}`, {
       method: "DELETE",
     });
   }
 
-  public async searchDocuments(query: string, topK = 3): Promise<any[]> {
-    return this.request<any[]>("/v1/documents/search", {
+  public async searchDocuments(query: string, topK = 3): Promise<DocumentHit[]> {
+    return this.request<DocumentHit[]>("/v1/documents/search", {
       method: "POST",
       body: JSON.stringify({ query, top_k: topK }),
     });
@@ -849,7 +891,7 @@ class CDMApiClient {
     return this.request<RefundCase[]>(`/v1/refunds/cases?limit=100${status ? `&status=${status}` : ""}`);
   }
 
-  public async createRefundCase(body: Record<string, any>): Promise<RefundCase> {
+  public async createRefundCase(body: Record<string, unknown>): Promise<RefundCase> {
     return this.request<RefundCase>("/v1/refunds/cases", { method: "POST", body: JSON.stringify(body) });
   }
 

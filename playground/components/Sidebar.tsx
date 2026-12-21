@@ -22,6 +22,14 @@ import { useMobileNav } from "./MobileNavContext";
 import { useLanguage } from "./LanguageContext";
 import { cdmApi } from "../lib/cdm-api";
 
+const BADGES_AR: Record<string, string> = {
+  New: "جديد",
+  Core: "أساسي",
+  "Multi-Task": "متعدد المهام",
+  Control: "تحكم",
+  "Any domain": "أي مجال",
+};
+
 const NAV_ITEMS = [
   {
     name: "Dashboard",
@@ -186,7 +194,7 @@ export function Sidebar() {
                         : "bg-[#EFECE4] text-[#78716C] border border-[#E2DDD2]"
                     }`}
                   >
-                    {item.badge}
+                    {t(item.badge, BADGES_AR[item.badge] || item.badge)}
                   </span>
                 )}
               </div>

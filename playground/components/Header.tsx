@@ -5,9 +5,10 @@ import { StatusBadge } from "./StatusBadge";
 import { cdmApi } from "../lib/cdm-api";
 import { Key, ShieldCheck, Menu } from "lucide-react";
 import { useMobileNav } from "./MobileNavContext";
-import { LanguageToggle } from "./LanguageContext";
+import { LanguageToggle, useLanguage } from "./LanguageContext";
 
 export function Header() {
+  const { t } = useLanguage();
   const { toggle } = useMobileNav();
   const [apiKey, setApiKey] = useState<string>("");
   const [showKeyModal, setShowKeyModal] = useState(false);
@@ -63,10 +64,10 @@ export function Header() {
         </button>
 
         <div className="flex items-center gap-2 text-xs font-mono">
-          <span className="text-[#A8A29E] hidden sm:inline">workspace</span>
+          <span className="text-[#A8A29E] hidden sm:inline">{t("workspace", "مساحة العمل")}</span>
           <span className="text-[#D6D3D1] hidden sm:inline">/</span>
           <span className="text-[#1C1917] font-semibold flex items-center gap-1.5 font-sans">
-            Local Node
+            {t("Local Node", "الخادم المحلي")}
             <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
           </span>
         </div>
@@ -88,8 +89,8 @@ export function Header() {
           title="Configure API Token"
         >
           <Key className="w-3.5 h-3.5 text-[#78716C]" strokeWidth={1.75} />
-          <span className="hidden sm:inline text-[#78716C] font-sans">Token:</span>
-          <span className="font-medium text-[#1C1917]">{apiKey ? `${apiKey.slice(0, 10)}...` : "Sign in with your API key"}</span>
+          <span className="hidden sm:inline text-[#78716C] font-sans">{t("Token:", "المفتاح:")}</span>
+          <span className="font-medium text-[#1C1917]">{apiKey ? `${apiKey.slice(0, 10)}...` : t("Sign in with your API key", "تسجيل الدخول بمفتاح الواجهة البرمجية")}</span>
         </button>
       </div>
 

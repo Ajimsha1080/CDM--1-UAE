@@ -1,32 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useRef, Suspense } from "react";
+import React, { useState, useEffect, useEffectEvent, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import {
-  cdmApi,
-  AgentRunResponse,
-  CreateAgentRunRequest,
-} from "../../lib/cdm-api";
-import {
-  Bot,
-  Play,
-  CheckCircle2,
-  AlertTriangle,
-  ShieldAlert,
-  Check,
-  X,
-  Plus,
-  Coins,
-  Footprints,
-  Clock,
-  Terminal,
-  RefreshCw,
-  Sliders,
-  Sparkles,
-} from "lucide-react";
+import { cdmApi, AgentRunResponse } from "../../lib/cdm-api";
+import { Bot, AlertTriangle, ShieldAlert, Check, X, Plus, Coins, Footprints, RefreshCw } from "lucide-react";
+import { useLanguage } from "../../components/LanguageContext";
 
 function AgentRunsContent() {
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [runs, setRuns] = useState<AgentRunResponse[]>([]);
   const [selectedRun, setSelectedRun] = useState<AgentRunResponse | null>(null);
@@ -80,22 +62,23 @@ function AgentRunsContent() {
         }
       }
       setError(null);
-    } catch (err: any) {
-      if (!silent) setError(err.message || "Failed to load agent runs");
+    } catch (err: unknown) {
+      if (!silent) setError((err instanceof Error ? err.message : "") || t("Failed to load agent runs", "تعذّر تحميل عمليات التشغيل."));
     } finally {
       if (!silent) setLoading(false);
     }
   };
 
+  const refresh = useEffectEvent((silent: boolean) => fetchRuns(silent));
   useEffect(() => {
-    fetchRuns();
+    Promise.resolve().then(() => refresh(false));
   }, [searchParams]);
 
   // Real-time automatic polling loop (every 3 seconds)
   useEffect(() => {
     if (!isRealtime) return;
     const interval = setInterval(() => {
-      fetchRuns(true);
+      refresh(true);
     }, 3000);
     return () => clearInterval(interval);
   }, [isRealtime, selectedRun?.run_id]);
@@ -104,8 +87,8 @@ function AgentRunsContent() {
     try {
       const run = await cdmApi.getAgentRun(runId);
       setSelectedRun(run);
-    } catch (err: any) {
-      setError(err.message || "Failed to load run details");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || t("Failed to load run details", "تعذّر تحميل تفاصيل العملية."));
     }
   };
 
@@ -128,8 +111,8 @@ function AgentRunsContent() {
       setShowCreateModal(false);
       setSelectedRun(newRun);
       await fetchRuns();
-    } catch (err: any) {
-      setError(err.message || "Failed to create agent run");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || t("Failed to create agent run", "تعذّر بدء العملية."));
     } finally {
       setCreating(false);
     }
@@ -144,8 +127,8 @@ function AgentRunsContent() {
         : await cdmApi.resumeAgentRun(selectedRun.run_id);
       setSelectedRun(updated);
       await fetchRuns();
-    } catch (err: any) {
-      setError(err.message || "Approval failed");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || t("Approval failed", "تعذّرت الموافقة."));
     } finally {
       setActionLoading(false);
     }
@@ -162,8 +145,8 @@ function AgentRunsContent() {
       setSelectedRun(updated);
       setShowRejectInput(false);
       await fetchRuns();
-    } catch (err: any) {
-      setError(err.message || "Rejection failed");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || t("Rejection failed", "تعذّر الرفض."));
     } finally {
       setActionLoading(false);
     }
@@ -176,14 +159,14 @@ function AgentRunsContent() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-[#1C1917] tracking-tight">
-              Autonomous Agent Lifecycle & Human Gate
+              {t("Autonomous Agent Lifecycle & Human Gate", "عمليات الوكيل والموافقة البشرية")}
             </h1>
             <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full luxury-pill-neutral">
               POST /v1/agent/runs
             </span>
           </div>
           <p className="text-xs text-[#78716C] mt-1.5 leading-relaxed">
-            Monitor autonomous cognitive agent cycles, step budgets, cost constraints, and human-in-the-loop sign-offs.
+            {t("Monitor autonomous cognitive agent cycles, step budgets, cost constraints, and human-in-the-loop sign-offs.", "متابعة عمليات الوكيل وحدود الخطوات والتكلفة والموافقات البشرية.")}
           </p>
         </div>
 
@@ -197,20 +180,20 @@ function AgentRunsContent() {
                 ? "bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]"
                 : "bg-white border-[#E8E5DC] text-[#78716C] hover:bg-[#FAF9F5]"
             }`}
-            title="Toggle real-time background polling (every 3 seconds)"
+            title={t("Toggle real-time background polling (every 3 seconds)", "تشغيل أو إيقاف التحديث التلقائي (كل 3 ثوانٍ)")}
           >
             <span
               className={`w-2 h-2 rounded-full ${
                 isRealtime ? "bg-[#16A34A] animate-pulse" : "bg-[#A8A29E]"
               }`}
             />
-            <span>{isRealtime ? "Live Streaming: 3s" : "Live Paused"}</span>
+            <span>{isRealtime ? t("Live Streaming: 3s", "تحديث تلقائي: 3 ثوانٍ") : t("Live Paused", "التحديث التلقائي متوقف")}</span>
           </button>
 
           <button
             onClick={() => fetchRuns(false)}
             className="p-2 rounded-lg border border-[#E8E5DC] bg-white hover:bg-[#F7F5EE] text-[#44403C] transition cursor-pointer"
-            title="Force refresh runs"
+            title={t("Force refresh runs", "تحديث العمليات")}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
           </button>
@@ -219,7 +202,7 @@ function AgentRunsContent() {
             className="flex items-center gap-2 px-3.5 py-2 rounded-lg luxury-btn text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>Launch Agent Run</span>
+            <span>{t("Launch Agent Run", "بدء عملية تشغيل")}</span>
           </button>
         </div>
       </div>
@@ -237,15 +220,15 @@ function AgentRunsContent() {
         <div className="lg:col-span-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-mono uppercase text-[#78716C] tracking-wider font-semibold">
-              Execution Runs ({runs.length})
+              {t("Execution Runs (", "عمليات التشغيل (")}{runs.length})
             </h3>
-            <span className="text-[10px] text-[#A8A29E] font-mono">Real-time status</span>
+            <span className="text-[10px] text-[#A8A29E] font-mono">{t("Real-time status", "الحالة الحالية")}</span>
           </div>
 
-          <div className="space-y-2.5 max-h-[700px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-[700px] overflow-y-auto pe-1">
             {runs.length === 0 ? (
               <div className="p-8 border border-dashed border-[#E8E5DC] bg-white/50 rounded-xl text-center text-xs text-[#78716C]">
-                No agent runs recorded yet. Click Launch Agent Run to begin.
+                {t("No agent runs recorded yet. Click Launch Agent Run to begin.", "لا توجد عمليات تشغيل بعد. انقر على «بدء عملية تشغيل».")}
               </div>
             ) : (
               runs.map((r) => {
@@ -283,7 +266,7 @@ function AgentRunsContent() {
                     <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C] pt-2 border-t border-[#F5F3ED]">
                       <span className="flex items-center gap-1">
                         <Footprints className="w-3 h-3 text-[#A8A29E]" strokeWidth={1.75} />
-                        Steps: {r.step_count}/{r.step_budget}
+                        {t("Steps:", "الخطوات:")}{" "}{r.step_count}/{r.step_budget}
                       </span>
                       <span className="flex items-center gap-1 font-semibold text-[#1C1917]">
                         <Coins className="w-3 h-3 text-[#A8A29E]" strokeWidth={1.75} />
@@ -301,7 +284,7 @@ function AgentRunsContent() {
         <div className="lg:col-span-8 space-y-4">
           {!selectedRun ? (
             <div className="p-16 border border-dashed border-[#E8E5DC] bg-white rounded-xl text-center text-[#78716C] text-xs">
-              Select or launch an agent run to inspect execution state and live tool traces.
+              {t("Select or launch an agent run to inspect execution state and live tool traces.", "اختر عملية تشغيل أو ابدأ عملية جديدة للاطلاع على حالتها وخطواتها.")}
             </div>
           ) : (
             <div className="space-y-4">
@@ -310,11 +293,11 @@ function AgentRunsContent() {
                 <div className="p-4 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl flex items-start gap-3 text-xs shadow-sm">
                   <AlertTriangle className="w-5 h-5 text-[#92400E] flex-shrink-0 mt-0.5" strokeWidth={1.75} />
                   <div className="space-y-1">
-                    <h4 className="font-bold text-[#92400E] text-sm">Run paused</h4>
+                    <h4 className="font-bold text-[#92400E] text-sm">{t("Run paused", "العملية متوقفة مؤقتاً")}</h4>
                     <p className="text-[#B45309] leading-relaxed">{selectedRun.pending_reason}</p>
                     {selectedRun.pending_reason.startsWith("No LLM") && (
                       <Link href="/workflows" className="inline-block font-semibold text-[#92400E] underline">
-                        Add your LLM
+                        {t("Add your LLM", "إضافة النموذج اللغوي")}
                       </Link>
                     )}
                   </div>
@@ -328,16 +311,16 @@ function AgentRunsContent() {
                     <ShieldAlert className="w-5 h-5 text-[#92400E] flex-shrink-0 mt-0.5" strokeWidth={1.75} />
                     <div className="space-y-1 text-xs">
                       <h4 className="font-bold text-[#92400E] text-sm">
-                        Human Authorization Gate Required
+                        {t("Human Authorization Gate Required", "مطلوب موافقة بشرية")}
                       </h4>
                       <p className="text-[#B45309] leading-relaxed">
-                        {selectedRun.pending_reason || "This operational action exceeds risk thresholds and requires explicit human supervisor sign-off before proceeding."}
+                        {selectedRun.pending_reason || t("This operational action exceeds risk thresholds and requires explicit human supervisor sign-off before proceeding.", "يتجاوز هذا الإجراء حدود المخاطر ويتطلب موافقة صريحة من المشرف قبل المتابعة.")}
                       </p>
                       {selectedRun.pending_action && (
                         <div className="p-2.5 bg-white rounded-lg border border-[#FDE68A] font-mono text-[11px] text-[#92400E] mt-2">
-                          <span className="font-bold">Pending Action: </span>
+                          <span className="font-bold">{t("Pending Action:", "الإجراء المعلّق:")}{" "}</span>
                           <span className="font-semibold text-[#1C1917]">{selectedRun.pending_action.tool}</span>
-                          <pre className="mt-1 whitespace-pre-wrap break-all">{JSON.stringify(selectedRun.pending_action.arguments, null, 2)}</pre>
+                          <pre dir="ltr" className="mt-1 whitespace-pre-wrap break-all">{JSON.stringify(selectedRun.pending_action.arguments, null, 2)}</pre>
                         </div>
                       )}
                     </div>
@@ -353,7 +336,7 @@ function AgentRunsContent() {
                           className="px-3.5 py-1.5 rounded-lg border border-[#FECDD3] bg-white hover:bg-[#FFF1F2] text-[#9F1239] text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" strokeWidth={1.75} />
-                          Reject Action
+                          {t("Reject Action", "رفض الإجراء")}
                         </button>
                         <button
                           type="button"
@@ -362,7 +345,7 @@ function AgentRunsContent() {
                           className="px-4 py-1.5 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
-                          {selectedRun.pending_action ? "Approve and Resume Loop" : "Acknowledge and Resume"}
+                          {selectedRun.pending_action ? t("Approve and Resume Loop", "الموافقة والمتابعة") : t("Acknowledge and Resume", "الإقرار والمتابعة")}
                         </button>
                       </>
                     ) : (
@@ -371,7 +354,7 @@ function AgentRunsContent() {
                           type="text"
                           value={rejectReason}
                           onChange={(e) => setRejectReason(e.target.value)}
-                          placeholder="Reason for rejecting this action..."
+                          placeholder={t("Reason for rejecting this action...", "سبب رفض هذا الإجراء...")}
                           className="flex-1 text-xs px-3 py-1.5 rounded-lg luxury-input text-[#1C1917]"
                         />
                         <button
@@ -380,14 +363,14 @@ function AgentRunsContent() {
                           disabled={actionLoading}
                           className="px-3 py-1.5 rounded-lg bg-[#9F1239] hover:bg-[#881337] text-white text-xs font-semibold cursor-pointer"
                         >
-                          Confirm Rejection
+                          {t("Confirm Rejection", "تأكيد الرفض")}
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowRejectInput(false)}
                           className="px-2.5 py-1.5 text-xs text-[#78716C] hover:text-[#1C1917] cursor-pointer"
                         >
-                          Cancel
+                          {t("Cancel", "إلغاء")}
                         </button>
                       </div>
                     )}
@@ -398,31 +381,31 @@ function AgentRunsContent() {
               {/* Run Metrics Bar */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="luxury-card p-3.5 rounded-xl">
-                  <span className="text-[11px] font-mono text-[#78716C]">Step Budget</span>
+                  <span className="text-[11px] font-mono text-[#78716C]">{t("Step Budget", "حد الخطوات")}</span>
                   <div className="text-base font-bold text-[#1C1917] font-mono mt-1">
                     {selectedRun.step_count} <span className="text-xs text-[#A8A29E] font-normal">/ {selectedRun.step_budget}</span>
                   </div>
                 </div>
 
                 <div className="luxury-card p-3.5 rounded-xl">
-                  <span className="text-[11px] font-mono text-[#78716C]">Accumulated Cost</span>
+                  <span className="text-[11px] font-mono text-[#78716C]">{t("Accumulated Cost", "التكلفة المتراكمة")}</span>
                   <div className="text-base font-bold text-[#166534] font-mono mt-1">
                     ${selectedRun.accumulated_cost_usd.toFixed(4)}
-                    <span className="text-[10px] text-[#78716C] ml-1 font-normal">
+                    <span className="text-[10px] text-[#78716C] ms-1 font-normal">
                       / ${selectedRun.cost_budget_usd.toFixed(2)}
                     </span>
                   </div>
                 </div>
 
                 <div className="luxury-card p-3.5 rounded-xl">
-                  <span className="text-[11px] font-mono text-[#78716C]">Tool Invocations</span>
+                  <span className="text-[11px] font-mono text-[#78716C]">{t("Tool Invocations", "استدعاءات الأدوات")}</span>
                   <div className="text-base font-bold text-[#1C1917] font-mono mt-1">
                     {selectedRun.tool_call_count}
                   </div>
                 </div>
 
                 <div className="luxury-card p-3.5 rounded-xl">
-                  <span className="text-[11px] font-mono text-[#78716C]">Run Status</span>
+                  <span className="text-[11px] font-mono text-[#78716C]">{t("Run Status", "حالة العملية")}</span>
                   <div className="text-base font-bold text-[#1C1917] font-mono mt-1 truncate">
                     {selectedRun.status}
                   </div>
@@ -431,7 +414,7 @@ function AgentRunsContent() {
 
               {/* Goal Description */}
               <div className="luxury-card p-4 rounded-xl space-y-2">
-                <span className="text-[11px] font-mono text-[#78716C] uppercase tracking-wider font-semibold">Primary Goal</span>
+                <span className="text-[11px] font-mono text-[#78716C] uppercase tracking-wider font-semibold">{t("Primary Goal", "الهدف الرئيسي")}</span>
                 <p className="text-xs text-[#1C1917] leading-relaxed font-semibold">{selectedRun.goal}</p>
                 {selectedRun.task_description && (
                   <p className="text-xs text-[#78716C] leading-relaxed pt-1 border-t border-[#F5F3ED]">{selectedRun.task_description}</p>
@@ -442,15 +425,15 @@ function AgentRunsContent() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-mono uppercase text-[#78716C] tracking-wider font-semibold">
-                    Execution Steps ({selectedRun.history.length})
+                    {t("Execution Steps (", "خطوات التنفيذ (")}{selectedRun.history.length})
                   </h4>
-                  <span className="text-[11px] text-[#A8A29E] font-mono">Sequential verification</span>
+                  <span className="text-[11px] text-[#A8A29E] font-mono">{t("Sequential verification", "تحقق متسلسل")}</span>
                 </div>
 
                 <div className="space-y-3">
                   {selectedRun.history.length === 0 ? (
                     <div className="p-6 text-center text-[#78716C] text-xs border border-dashed border-[#E8E5DC] bg-white rounded-xl">
-                      No steps executed yet.
+                      {t("No steps executed yet.", "لم تُنفَّذ أي خطوات بعد.")}
                     </div>
                   ) : (
                     selectedRun.history.map((step, idx) => (
@@ -461,7 +444,7 @@ function AgentRunsContent() {
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="px-2 py-0.5 rounded-md bg-[#FAF9F5] border border-[#E8E5DC] text-[#44403C] font-mono text-[10px] font-semibold">
-                              Step #{step.step}
+                              {t("Step #", "الخطوة رقم")}{step.step}
                             </span>
                             <span className="font-mono font-bold text-[#1C1917]">
                               {step.tool}
@@ -470,7 +453,7 @@ function AgentRunsContent() {
                           <span className="text-[11px] font-mono text-[#78716C]">
                             {step.gate_decision}
                             {step.decision_provenance?.risk_estimate != null && (
-                              <> · Risk: <span className="font-semibold text-[#1C1917]">{(step.decision_provenance.risk_estimate * 100).toFixed(0)}%</span></>
+                              <>{" "}{t("· Risk:", "· المخاطر:")}{" "}<span className="font-semibold text-[#1C1917]">{(step.decision_provenance.risk_estimate * 100).toFixed(0)}%</span></>
                             )}
                           </span>
                         </div>
@@ -483,7 +466,7 @@ function AgentRunsContent() {
 
                         {step.output != null && (
                           <div className="p-2.5 rounded-lg bg-[#FAF9F5] border border-[#E8E5DC] text-[#166534] font-mono text-[11px] overflow-x-auto">
-                            <pre>{JSON.stringify(step.output, null, 2)}</pre>
+                            <pre dir="ltr">{JSON.stringify(step.output, null, 2)}</pre>
                           </div>
                         )}
                       </div>
@@ -506,7 +489,7 @@ function AgentRunsContent() {
             <div className="flex items-center justify-between border-b border-[#E8E5DC] pb-3">
               <h3 className="font-semibold text-sm text-[#1C1917] flex items-center gap-2">
                 <Bot className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-                Initialize Autonomous Agent Run
+                {t("Initialize Autonomous Agent Run", "إعداد عملية تشغيل جديدة")}
               </h3>
               <button
                 type="button"
@@ -519,7 +502,7 @@ function AgentRunsContent() {
 
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1">
-                Goal / Primary Objective
+                {t("Goal / Primary Objective", "الهدف الرئيسي")}
               </label>
               <textarea
                 rows={2}
@@ -533,7 +516,7 @@ function AgentRunsContent() {
 
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1">
-                Task Instructions & Operational Context
+                {t("Task Instructions & Operational Context", "تعليمات المهمة وسياقها")}
               </label>
               <textarea
                 rows={3}
@@ -547,7 +530,7 @@ function AgentRunsContent() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1">
-                  Step Budget (1-50)
+                  {t("Step Budget (1-50)", "حد الخطوات (1-50)")}
                 </label>
                 <input
                   type="number"
@@ -561,7 +544,7 @@ function AgentRunsContent() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1">
-                  Cost Budget ($USD)
+                  {t("Cost Budget ($USD)", "سقف التكلفة (بالدولار)")}
                 </label>
                 <input
                   type="number"
@@ -584,7 +567,7 @@ function AgentRunsContent() {
                 className="rounded border-[#E8E5DC] text-[#1C1917] focus:ring-0"
               />
               <label htmlFor="autoRunCheck" className="text-xs text-[#44403C]">
-                Auto-run loop until pause condition or completion
+                {t("Auto-run loop until pause condition or completion", "التشغيل التلقائي حتى التوقف أو الاكتمال")}
               </label>
             </div>
 
@@ -594,14 +577,14 @@ function AgentRunsContent() {
                 onClick={() => setShowCreateModal(false)}
                 className="px-3 py-1.5 text-xs text-[#78716C] hover:text-[#1C1917] cursor-pointer"
               >
-                Cancel
+                {t("Cancel", "إلغاء")}
               </button>
               <button
                 type="submit"
                 disabled={creating}
                 className="px-4 py-2 text-xs font-semibold luxury-btn rounded-lg cursor-pointer disabled:opacity-60"
               >
-                {creating ? "Launching..." : "Launch Agent"}
+                {creating ? t("Launching...", "جارٍ البدء...") : t("Launch Agent", "بدء التشغيل")}
               </button>
             </div>
           </form>
@@ -612,8 +595,9 @@ function AgentRunsContent() {
 }
 
 export default function AgentRunsPage() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-[#78716C]">Loading Agent Lifecycle...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-[#78716C]">{t("Loading Agent Lifecycle...", "جارٍ التحميل...")}</div>}>
       <AgentRunsContent />
     </Suspense>
   );

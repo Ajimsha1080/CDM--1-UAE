@@ -1,23 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { CognitiveProcessResponse } from "../lib/cdm-api";
-import {
-  CheckCircle2,
-  AlertCircle,
-  Eye,
-  Database,
-  Brain,
-  ShieldAlert,
-  GitCommit,
-  CheckCheck,
-  Scale,
-  Code2,
-  Copy,
-  Check,
-  ChevronRight,
-  Sparkles,
-} from "lucide-react";
+import { CheckCircle2, AlertCircle, Eye, Database, Brain, ShieldAlert, GitCommit } from "lucide-react";
+import { useLanguage } from "./LanguageContext";
 
 interface TraceVisualizerProps {
   result: CognitiveProcessResponse | null;
@@ -25,13 +11,7 @@ interface TraceVisualizerProps {
 }
 
 export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
-
-  const handleCopyCode = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedCode(id);
-    setTimeout(() => setCopiedCode(null), 2000);
-  };
+  const { t } = useLanguage();
 
   if (loading) {
     return (
@@ -41,10 +21,10 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
         </div>
         <div className="space-y-1">
           <h4 className="text-sm font-semibold text-[#1C1917] tracking-tight">
-            Executing Multi-Stage Cognitive Pipeline
+            {t("Executing Multi-Stage Cognitive Pipeline", "جارٍ تنفيذ المراحل")}
           </h4>
           <p className="text-xs text-[#78716C] font-mono">
-            Perception → Working Memory → Reasoning Gate → Plan Generation → Calibration
+            {t("Perception → Working Memory → Reasoning Gate → Plan Generation → Calibration", "الفهم ← الذاكرة ← التحليل ← إعداد الخطة ← المعايرة")}
           </p>
         </div>
       </div>
@@ -55,9 +35,9 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
     return (
       <div className="luxury-card p-16 rounded-xl text-center space-y-3">
         <Brain className="w-10 h-10 mx-auto text-[#A8A29E]" strokeWidth={1.75} />
-        <h4 className="text-sm font-semibold text-[#1C1917]">Awaiting Cognitive Scenario</h4>
+        <h4 className="text-sm font-semibold text-[#1C1917]">{t("Awaiting Cognitive Scenario", "في انتظار الحالة")}</h4>
         <p className="text-xs text-[#78716C] max-w-sm mx-auto leading-relaxed">
-          Configure task narrative, structured features, and constraints on the left, then click Execute to trace live pipeline stages.
+          {t("Configure task narrative, structured features, and constraints on the left, then click Execute to trace live pipeline stages.", "أدخل وصف المهمة والبيانات والقيود في النموذج، ثم انقر على «تنفيذ» لمتابعة المراحل.")}
         </p>
       </div>
     );
@@ -65,7 +45,6 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
 
   const {
     reasoning_evidence,
-    world_state_summary,
     selected_plan,
     abstain,
     abstention_reason,
@@ -89,33 +68,33 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
         {/* Decision */}
         <div className="luxury-card p-4 rounded-xl space-y-1">
           <span className="text-[10px] text-[#78716C] uppercase font-mono tracking-wider font-semibold">
-            Synthesized Decision
+            {t("Synthesized Decision", "القرار")}
           </span>
           <div className="text-base font-bold text-[#1C1917] truncate font-mono">
             {typeof result.decision === "object" ? JSON.stringify(result.decision) : String(result.decision)}
           </div>
           <div className="text-[10px] text-[#78716C] font-mono">
-            Mode: <span className="font-semibold text-[#1C1917]">{embedding_mode || "neural"}</span>
+            {t("Mode:", "الوضع:")}{" "}<span className="font-semibold text-[#1C1917]">{embedding_mode || t("neural", "عصبي")}</span>
           </div>
         </div>
 
         {/* Confidence */}
         <div className="luxury-card p-4 rounded-xl space-y-1">
           <span className="text-[10px] text-[#78716C] uppercase font-mono tracking-wider font-semibold">
-            Calibrated Confidence
+            {t("Calibrated Confidence", "درجة الثقة")}
           </span>
           <div className="text-base font-bold text-[#166534] font-mono">
             {(calibrated_confidence * 100).toFixed(1)}%
           </div>
           <div className="text-[10px] text-[#78716C] font-mono">
-            Raw model: {(confidence * 100).toFixed(1)}%
+            {t("Raw model:", "النموذج الأصلي:")}{" "}{(confidence * 100).toFixed(1)}%
           </div>
         </div>
 
         {/* Risk Level */}
         <div className="luxury-card p-4 rounded-xl space-y-1">
           <span className="text-[10px] text-[#78716C] uppercase font-mono tracking-wider font-semibold">
-            Assessed Risk
+            {t("Assessed Risk", "المخاطر المقدّرة")}
           </span>
           <div
             className={`text-base font-bold font-mono ${
@@ -125,14 +104,14 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
             {(risk * 100).toFixed(1)}%
           </div>
           <div className="text-[10px] text-[#78716C] font-mono uppercase">
-            Priority: [{priority}]
+            {t("Priority: [", "الأولوية: [")}{priority}]
           </div>
         </div>
 
         {/* Gate State */}
         <div className="luxury-card p-4 rounded-xl space-y-1">
           <span className="text-[10px] text-[#78716C] uppercase font-mono tracking-wider font-semibold">
-            Execution Status
+            {t("Execution Status", "حالة التنفيذ")}
           </span>
           <div
             className={`text-base font-bold font-mono ${
@@ -148,7 +127,7 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
             {(result.execution_status || (abstain ? "ABSTAINED" : "AUTHORIZED")).toUpperCase().replace("_", " ")}
           </div>
           <div className="text-[10px] text-[#78716C] font-mono">
-            Policy: {result.policy_check?.policy_status ? result.policy_check.policy_status.toUpperCase() : (abstain ? "BLOCKED" : "PASSED")}
+            {t("Policy:", "السياسة:")}{" "}{result.policy_check?.policy_status ? result.policy_check.policy_status.toUpperCase() : (abstain ? t("BLOCKED", "محظور") : t("PASSED", "مستوفاة"))}
           </div>
         </div>
       </div>
@@ -159,13 +138,13 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
           <AlertCircle className="w-5 h-5 text-[#B45309] flex-shrink-0 mt-0.5" strokeWidth={1.75} />
           <div className="text-xs space-y-1 font-sans">
             <span className="font-semibold text-[#92400E]">
-              Human Supervisor Approval Required &bull; Role: [{result.approval_requirements.approver_role || "compliance_officer"}]
+              {t("Human Supervisor Approval Required • Role: [", "مطلوب موافقة المشرف • الدور: [")}{result.approval_requirements.approver_role || t("compliance_officer", "مسؤول الامتثال")}]
             </span>
             <p className="text-[#B45309] leading-relaxed">
               {result.approval_requirements.reason || `Action '${result.proposed_decision || result.decision}' requires explicit authorization before execution.`}
             </p>
             <p className="text-[#78716C] font-mono text-[11px] pt-1">
-              Execution Status: <span className="font-semibold text-[#D97706]">NON-EXECUTABLE (Awaiting Approval)</span> &bull; Proposed Decision: <span className="font-semibold text-[#1C1917]">{String(result.proposed_decision || result.decision)}</span>
+              {t("Execution Status:", "حالة التنفيذ:")}{" "}<span className="font-semibold text-[#D97706]">{t("NON-EXECUTABLE (Awaiting Approval)", "غير قابل للتنفيذ (في انتظار الموافقة)")}</span>{" "}{t("• Proposed Decision:", "• القرار المقترح:")}{" "}<span className="font-semibold text-[#1C1917]">{String(result.proposed_decision || result.decision)}</span>
             </p>
           </div>
         </div>
@@ -177,13 +156,13 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
           <AlertCircle className="w-5 h-5 text-[#92400E] flex-shrink-0 mt-0.5" strokeWidth={1.75} />
           <div className="text-xs space-y-1 font-sans">
             <span className="font-semibold text-[#92400E]">
-              Cognitive Safety Abstention Triggered
+              {t("Cognitive Safety Abstention Triggered", "امتنع النظام عن القرار حفاظاً على السلامة")}
             </span>
             <p className="text-[#B45309] leading-relaxed">
-              Reason: {abstention_reason || "Uncertainty calibration or policy risk thresholds exceeded."}
+              {t("Reason:", "السبب:")}{" "}{abstention_reason || t("Uncertainty calibration or policy risk thresholds exceeded.", "تم تجاوز حدود عدم اليقين أو مخاطر السياسات.")}
             </p>
             <p className="text-[#92400E] font-mono text-[11px] pt-1">
-              Action Recommendation: <span className="font-semibold">{execution_recommendation}</span>
+              {t("Action Recommendation:", "الإجراء الموصى به:")}{" "}<span className="font-semibold">{execution_recommendation}</span>
             </p>
           </div>
         </div>
@@ -192,7 +171,7 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
       {/* Pipeline Stages Breakdown */}
       <div className="space-y-3">
         <h4 className="text-xs font-mono uppercase text-[#78716C] tracking-wider font-semibold">
-          Cognitive Pipeline Trace Stages
+          {t("Cognitive Pipeline Trace Stages", "مراحل المعالجة")}
         </h4>
 
         {/* Stage 1: Perception */}
@@ -200,14 +179,14 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#1C1917]">
               <Eye className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-              <span>1. Perception & Entity Grounding</span>
+              <span>{t("1. Perception & Entity Grounding", "1. الفهم واستخراج البيانات")}</span>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full luxury-pill-neutral">
-              Backbone: {embedding_mode || "ModernBERT-base"}
+              {t("Backbone:", "النموذج الأساسي:")}{" "}{embedding_mode || t("unknown", "غير معروف")}
             </span>
           </div>
           <div className="text-xs text-[#44403C] space-y-1.5">
-            <div className="text-[11px] text-[#78716C]">Ground truth perceived entities:</div>
+            <div className="text-[11px] text-[#78716C]">{t("Ground truth perceived entities:", "البيانات المستخرجة:")}</div>
             {perceivedEntities.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {perceivedEntities.map((e, idx) => (
@@ -220,7 +199,7 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
                 ))}
               </div>
             ) : (
-              <span className="text-xs text-[#A8A29E] italic">No named entities flagged.</span>
+              <span className="text-xs text-[#A8A29E] italic">{t("No named entities flagged.", "لم تُستخرج أي بيانات.")}</span>
             )}
           </div>
         </div>
@@ -230,10 +209,10 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#1C1917]">
               <Database className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-              <span>2. Memory Graph & Prior Knowledge</span>
+              <span>{t("2. Memory Graph & Prior Knowledge", "2. الذاكرة والمعرفة السابقة")}</span>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full luxury-pill-neutral">
-              Active Rules: {ruleActivations.length}
+              {t("Active Rules:", "القواعد السارية:")}{" "}{ruleActivations.length}
             </span>
           </div>
           <div className="space-y-1.5 text-xs">
@@ -244,12 +223,12 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
                   className="flex items-center justify-between bg-[#FAF9F5] p-2.5 rounded-lg border border-[#E8E5DC]"
                 >
                   <span className="font-mono text-[#1C1917] font-semibold">{rule.rule_id}</span>
-                  <span className="text-[#78716C] text-[11px]">{rule.matched_text || "Pattern Match"}</span>
-                  <span className="font-mono text-[#78716C] text-[11px]">wt: {rule.weight}</span>
+                  <span className="text-[#78716C] text-[11px]">{rule.matched_text || t("Pattern Match", "تطابق نمط")}</span>
+                  <span className="font-mono text-[#78716C] text-[11px]">{t("wt:", "الوزن:")}{" "}{rule.weight}</span>
                 </div>
               ))
             ) : (
-              <div className="text-xs text-[#A8A29E] italic">No domain rule conflicts retrieved.</div>
+              <div className="text-xs text-[#A8A29E] italic">{t("No domain rule conflicts retrieved.", "لا يوجد تعارض بين القواعد.")}</div>
             )}
           </div>
         </div>
@@ -259,12 +238,12 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#1C1917]">
               <ShieldAlert className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-              <span>3. Safety & Governance Constraint Verification</span>
+              <span>{t("3. Safety & Governance Constraint Verification", "3. التحقق من ضوابط السلامة والحوكمة")}</span>
             </div>
             <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold ${
               safetyViolations.length > 0 ? "luxury-pill-rose" : "luxury-pill-green"
             }`}>
-              Violations: {safetyViolations.length}
+              {t("Violations:", "المخالفات:")}{" "}{safetyViolations.length}
             </span>
           </div>
           {safetyViolations.length > 0 ? (
@@ -279,12 +258,12 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
           ) : (
             <div className="text-xs text-[#166534] flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span>All active governance safety constraints verified satisfied.</span>
+              <span>{t("All active governance safety constraints verified satisfied.", "جميع ضوابط السلامة السارية مستوفاة.")}</span>
             </div>
           )}
           {riskFactors.length > 0 && (
             <div className="pt-1 text-xs">
-              <span className="text-[#78716C]">Risk Contributors: </span>
+              <span className="text-[#78716C]">{t("Risk Contributors:", "عوامل المخاطر:")}{" "}</span>
               <span className="text-[#92400E] font-mono font-medium">{riskFactors.join(", ")}</span>
             </div>
           )}
@@ -296,10 +275,10 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#1C1917]">
                 <GitCommit className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-                <span>4. Synthesized Multi-Step Plan</span>
+                <span>{t("4. Synthesized Multi-Step Plan", "4. خطة التنفيذ")}</span>
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full luxury-pill-green font-semibold">
-                Steps: {selected_plan.steps?.length || 0}
+                {t("Steps:", "الخطوات:")}{" "}{selected_plan.steps?.length || 0}
               </span>
             </div>
             <div className="space-y-2 text-xs">
@@ -313,13 +292,13 @@ export function TraceVisualizer({ result, loading }: TraceVisualizerProps) {
                     <span className="font-mono font-semibold text-[#1C1917]">{step.action}</span>
                     {step.requires_approval && (
                       <span className="text-[10px] px-2 py-0.5 rounded-full luxury-pill-amber font-mono font-semibold">
-                        HUMAN SIGN-OFF REQUIRED
+                        {t("HUMAN SIGN-OFF REQUIRED", "مطلوب موافقة بشرية")}
                       </span>
                     )}
                   </div>
                   {step.estimated_risk !== undefined && (
                     <span className="text-[11px] font-mono text-[#78716C]">
-                      risk: <span className="font-semibold text-[#1C1917]">{(step.estimated_risk * 100).toFixed(0)}%</span>
+                      {t("risk:", "المخاطر:")}{" "}<span className="font-semibold text-[#1C1917]">{(step.estimated_risk * 100).toFixed(0)}%</span>
                     </span>
                   )}
                 </div>

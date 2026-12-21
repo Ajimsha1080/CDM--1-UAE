@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, Suspense } from "react";
+import React, { useState, useEffect, useEffectEvent, useRef, Suspense } from "react";
 import {
   cdmApi,
   CognitiveProcessResponse,
@@ -9,29 +9,20 @@ import {
 import {
   MessageSquareText,
   Send,
-  Sparkles,
   RotateCcw,
   CheckCircle2,
   AlertCircle,
   Brain,
-  ShieldCheck,
-  ShieldAlert,
   GitCommit,
   SlidersHorizontal,
   ChevronDown,
   ChevronUp,
-  Plus,
   Copy,
   Check,
-  Layers,
   ArrowRight,
-  TrendingUp,
-  Scale,
-  Activity,
   CornerDownRight,
-  HelpCircle,
-  FileText,
 } from "lucide-react";
+import { useLanguage } from "../../components/LanguageContext";
 
 interface ChatTurn {
   id: string;
@@ -43,7 +34,7 @@ interface ChatTurn {
     constraints?: string[];
     candidates?: string[];
     prohibited?: string[];
-    features?: Record<string, any>;
+    features?: Record<string, unknown>;
   };
   response?: CognitiveProcessResponse;
   loading?: boolean;
@@ -85,6 +76,13 @@ const CATEGORY_PROMPTS = [
   },
 ];
 
+const CATEGORIES_AR: Record<string, string> = {
+  "General Problem Solving": "حل المشكلات العامة",
+  "Decision-Making & Comparison": "اتخاذ القرار والمقارنة",
+  "Risk Assessment": "تقييم المخاطر",
+  "Planning & Resource Allocation": "التخطيط وتوزيع الموارد",
+};
+
 const FOLLOW_UP_SUGGESTIONS = [
   "Why did you select this option?",
   "What happens if my risk budget decreases by 50%?",
@@ -93,6 +91,7 @@ const FOLLOW_UP_SUGGESTIONS = [
 ];
 
 function CognitiveQAPageContent() {
+  const { t } = useLanguage();
   const [sessionId, setSessionId] = useState<string>("");
   const [inputQuestion, setInputQuestion] = useState("");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -114,8 +113,9 @@ function CognitiveQAPageContent() {
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   // Initialize unique session for multi-turn conversational memory
+  const startSession = useEffectEvent(() => initNewSession());
   useEffect(() => {
-    initNewSession();
+    Promise.resolve().then(() => startSession());
   }, []);
 
   useEffect(() => {
@@ -151,7 +151,7 @@ function CognitiveQAPageContent() {
     const textToSubmit = (overridePrompt || inputQuestion).trim();
     if (!textToSubmit || submitting) return;
 
-    let parsedFeatures: Record<string, any> = {};
+    let parsedFeatures: Record<string, unknown> = {};
     try {
       if (featuresJson.trim()) {
         parsedFeatures = JSON.parse(featuresJson);
@@ -218,7 +218,7 @@ function CognitiveQAPageContent() {
                   ? {
                       ...t,
                       response: {
-                        ...(t.response || ({} as any)),
+                        ...(t.response || ({} as CognitiveProcessResponse)),
                         cognitive_trace: [...liveTrace],
                       },
                     }
@@ -238,7 +238,7 @@ function CognitiveQAPageContent() {
                   ? {
                       ...t,
                       response: {
-                        ...(t.response || ({} as any)),
+                        ...(t.response || ({} as CognitiveProcessResponse)),
                         cognitive_trace: [...liveTrace],
                       },
                     }
@@ -254,7 +254,8 @@ function CognitiveQAPageContent() {
                       ...t,
                       loading: false,
                       response: {
-                        ...evt,
+                        ...({} as CognitiveProcessResponse),
+                        ...(evt as Partial<CognitiveProcessResponse>),
                         execution_id: evt.request_id || "req_stream",
                         decision: evt.proposed_decision,
                         cognitive_trace: [...liveTrace],
@@ -265,7 +266,7 @@ function CognitiveQAPageContent() {
             );
           }
         },
-        async (streamErr) => {
+        async () => {
           // If SSE streaming fails, fall back cleanly to synchronous API
           try {
             const syncRes = await cdmApi.processCognitive(payload);
@@ -276,11 +277,11 @@ function CognitiveQAPageContent() {
                   : t
               )
             );
-          } catch (syncErr: any) {
+          } catch (syncErr: unknown) {
             setTurns((prev) =>
               prev.map((t) =>
                 t.id === assistantTurnId
-                  ? { ...t, loading: false, error: syncErr.message || "Cognitive execution error." }
+                  ? { ...t, loading: false, error: (syncErr instanceof Error ? syncErr.message : "") || "Cognitive execution error." }
                   : t
               )
             );
@@ -296,14 +297,14 @@ function CognitiveQAPageContent() {
           }
         }
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       setTurns((prev) =>
         prev.map((t) =>
           t.id === assistantTurnId
             ? {
                 ...t,
                 loading: false,
-                error: err.message || "Cognitive Engine execution error.",
+                error: (err instanceof Error ? err.message : "") || "Cognitive Engine execution error.",
               }
             : t
         )
@@ -313,7 +314,7 @@ function CognitiveQAPageContent() {
     }
   };
 
-  const handleCopyJson = (obj: any, id: string) => {
+  const handleCopyJson = (obj: unknown, id: string) => {
     navigator.clipboard.writeText(JSON.stringify(obj, null, 2));
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
@@ -326,34 +327,34 @@ function CognitiveQAPageContent() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-[#1C1917] tracking-tight">
-              Cognitive Question-Answering
+              {t("Cognitive Question-Answering", "الأسئلة والأجوبة")}
             </h1>
             <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full luxury-pill-neutral">
-              Session-Persistent
+              {t("Session-Persistent", "تُحفظ الجلسة")}
             </span>
           </div>
           <p className="text-xs text-[#78716C] mt-1 leading-relaxed">
-            Multi-turn problem solving, candidate comparisons, risk assessments, and plan generation executed by CDM-1 backend.
+            {t("Multi-turn problem solving, candidate comparisons, risk assessments, and plan generation executed by CDM-1 backend.", "حل المشكلات عبر الحوار ومقارنة الخيارات وتقييم المخاطر وإعداد الخطط بواسطة CDM-1.")}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <div className="text-[11px] font-mono text-[#78716C] bg-white px-2.5 py-1 rounded-lg border border-[#E8E5DC] shadow-2xs">
-            ID: <span className="font-semibold text-[#1C1917]">{sessionId.slice(0, 16)}</span>
+            {t("ID:", "الرقم:")}{" "}<span className="font-semibold text-[#1C1917]">{sessionId.slice(0, 16)}</span>
           </div>
           <button
             onClick={initNewSession}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8E5DC] bg-white hover:bg-[#F7F5EE] text-[#44403C] text-xs font-medium transition cursor-pointer"
-            title="Start new conversation with clean working memory"
+            title={t("Start new conversation with clean working memory", "بدء محادثة جديدة بذاكرة فارغة")}
           >
             <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>New Chat</span>
+            <span>{t("New Chat", "محادثة جديدة")}</span>
           </button>
         </div>
       </div>
 
       {/* Main Conversation Feed Area */}
-      <div className="flex-1 overflow-y-auto space-y-5 pr-2">
+      <div className="flex-1 overflow-y-auto space-y-5 pe-2">
         {turns.length === 0 ? (
           <div className="py-8 space-y-6 max-w-3xl mx-auto">
             <div className="luxury-card p-8 rounded-2xl text-center space-y-3">
@@ -361,17 +362,17 @@ function CognitiveQAPageContent() {
                 <MessageSquareText className="w-6 h-6" strokeWidth={1.75} />
               </div>
               <h3 className="text-base font-semibold text-[#1C1917]">
-                How can CDM-1 assist your cognitive workflow today?
+                {t("How can CDM-1 assist your cognitive workflow today?", "كيف يمكن لنظام CDM-1 مساعدتك اليوم؟")}
               </h3>
               <p className="text-xs text-[#78716C] max-w-lg mx-auto leading-relaxed">
-                Ask operational questions, request risk evaluations, compare candidate actions, or challenge decisions. Every response is checked by the policy gate and rule engines.
+                {t("Ask operational questions, request risk evaluations, compare candidate actions, or challenge decisions. Every response is checked by the policy gate and rule engines.", "اطرح أسئلة تشغيلية أو اطلب تقييم المخاطر أو قارن بين الخيارات أو ناقش القرارات. تُراجَع كل إجابة وفق السياسات والقواعد.")}
               </p>
             </div>
 
             {/* Ready-made category starters */}
             <div className="space-y-2.5">
               <span className="text-[11px] font-mono uppercase text-[#78716C] font-semibold tracking-wider">
-                Explore Common Cognitive Question Types:
+                {t("Explore Common Cognitive Question Types:", "أنواع الأسئلة الشائعة:")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {CATEGORY_PROMPTS.map((cat, idx) => (
@@ -382,7 +383,7 @@ function CognitiveQAPageContent() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-[#1C1917] group-hover:underline">
-                        {cat.category}
+                        {t(cat.category, CATEGORIES_AR[cat.category] || cat.category)}
                       </span>
                       <ArrowRight className="w-3.5 h-3.5 text-[#A8A29E] group-hover:text-[#1C1917] transition" strokeWidth={1.75} />
                     </div>
@@ -398,9 +399,9 @@ function CognitiveQAPageContent() {
           turns.map((turn) => {
             if (turn.role === "user") {
               return (
-                <div key={turn.id} className="flex flex-col items-end space-y-1.5 max-w-3xl ml-auto">
+                <div key={turn.id} className="flex flex-col items-end space-y-1.5 max-w-3xl ms-auto">
                   <div className="flex items-center gap-2 text-[10px] font-mono text-[#A8A29E]">
-                    <span>You</span>
+                    <span>{t("You", "أنت")}</span>
                     <span>•</span>
                     <span>{turn.timestamp}</span>
                   </div>
@@ -412,17 +413,17 @@ function CognitiveQAPageContent() {
                       <div className="pt-2 border-t border-white/10 flex flex-wrap gap-1.5 text-[10px] font-mono">
                         {turn.context.candidates && (
                           <span className="px-2 py-0.5 rounded bg-white/10 text-white/90">
-                            {turn.context.candidates.length} candidates
+                            {turn.context.candidates.length}{" "}{t("candidates", "خيارات")}
                           </span>
                         )}
                         {turn.context.prohibited && (
                           <span className="px-2 py-0.5 rounded bg-[#9F1239]/40 text-rose-200">
-                            {turn.context.prohibited.length} prohibited
+                            {turn.context.prohibited.length}{" "}{t("prohibited", "محظورات")}
                           </span>
                         )}
                         {turn.context.goals && (
                           <span className="px-2 py-0.5 rounded bg-white/10 text-white/90">
-                            {turn.context.goals.length} goals
+                            {turn.context.goals.length}{" "}{t("goals", "أهداف")}
                           </span>
                         )}
                       </div>
@@ -434,11 +435,11 @@ function CognitiveQAPageContent() {
 
             // Assistant Turn
             return (
-              <div key={turn.id} className="flex flex-col space-y-2 max-w-4xl mr-auto w-full">
+              <div key={turn.id} className="flex flex-col space-y-2 max-w-4xl me-auto w-full">
                 <div className="flex items-center gap-2 text-[10px] font-mono text-[#78716C]">
                   <span className="font-semibold text-[#1C1917] flex items-center gap-1">
                     <Brain className="w-3 h-3 text-[#1C1917]" strokeWidth={1.75} />
-                    CDM-1 Cognitive Engine
+                    {t("CDM-1 Cognitive Engine", "محرك CDM-1")}
                   </span>
                   <span>•</span>
                   <span>{turn.timestamp}</span>
@@ -448,7 +449,7 @@ function CognitiveQAPageContent() {
                   <div className="luxury-card p-6 rounded-2xl space-y-3 animate-pulse border border-[#E8E5DC]">
                     <div className="flex items-center gap-2.5 text-xs text-[#78716C] font-mono">
                       <Brain className="w-4 h-4 animate-spin text-[#1C1917]" strokeWidth={1.75} />
-                      <span>Executing Multi-Stage Reasoning Loop...</span>
+                      <span>{t("Executing Multi-Stage Reasoning Loop...", "جارٍ التحليل...")}</span>
                     </div>
                     <div className="h-2 w-48 bg-[#FAF9F5] rounded-full" />
                   </div>
@@ -456,7 +457,7 @@ function CognitiveQAPageContent() {
                   <div className="p-4 luxury-pill-rose rounded-xl text-xs flex items-start gap-2.5">
                     <AlertCircle className="w-4 h-4 text-[#9F1239] flex-shrink-0 mt-0.5" strokeWidth={1.75} />
                     <div>
-                      <div className="font-semibold">Cognitive Processing Exception</div>
+                      <div className="font-semibold">{t("Cognitive Processing Exception", "حدث خطأ أثناء المعالجة")}</div>
                       <div className="font-mono mt-0.5">{turn.error}</div>
                     </div>
                   </div>
@@ -466,7 +467,7 @@ function CognitiveQAPageContent() {
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-mono uppercase text-[#78716C] font-semibold tracking-wider flex items-center gap-1.5">
-                          <span>Synthesized Cognitive Answer</span>
+                          <span>{t("Synthesized Cognitive Answer", "الإجابة")}</span>
                           {turn.response.answer_type && (
                             <span className="px-1.5 py-0.5 rounded bg-[#FAF9F5] border border-[#E8E5DC] text-[9px] text-[#44403C]">
                               [{turn.response.answer_type.toUpperCase()}]
@@ -502,13 +503,13 @@ function CognitiveQAPageContent() {
                     {/* 2. Cognitive Metrics Bar */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#F5F3ED]">
                       <div className="p-2.5 rounded-lg bg-[#FAF9F5] border border-[#E8E5DC]">
-                        <span className="text-[10px] font-mono text-[#78716C] block">Calibrated Confidence</span>
+                        <span className="text-[10px] font-mono text-[#78716C] block">{t("Calibrated Confidence", "درجة الثقة")}</span>
                         <span className="text-sm font-bold font-mono text-[#166534]">
                           {(turn.response.calibrated_confidence * 100).toFixed(1)}%
                         </span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-[#FAF9F5] border border-[#E8E5DC]">
-                        <span className="text-[10px] font-mono text-[#78716C] block">Assessed Risk</span>
+                        <span className="text-[10px] font-mono text-[#78716C] block">{t("Assessed Risk", "المخاطر المقدّرة")}</span>
                         <span
                           className={`text-sm font-bold font-mono ${
                             turn.response.risk > 0.6 ? "text-[#9F1239]" : "text-[#166534]"
@@ -518,19 +519,19 @@ function CognitiveQAPageContent() {
                         </span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-[#FAF9F5] border border-[#E8E5DC]">
-                        <span className="text-[10px] font-mono text-[#78716C] block">Safety Gate</span>
+                        <span className="text-[10px] font-mono text-[#78716C] block">{t("Safety Gate", "ضابط السلامة")}</span>
                         <span
                           className={`text-sm font-bold font-mono ${
                             turn.response.abstain ? "text-[#92400E]" : "text-[#166534]"
                           }`}
                         >
-                          {turn.response.abstain ? "ABSTAINED" : "AUTHORIZED"}
+                          {turn.response.abstain ? t("ABSTAINED", "امتنع عن القرار") : t("AUTHORIZED", "مسموح")}
                         </span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-[#FAF9F5] border border-[#E8E5DC]">
-                        <span className="text-[10px] font-mono text-[#78716C] block">Inference Latency</span>
+                        <span className="text-[10px] font-mono text-[#78716C] block">{t("Inference Latency", "زمن المعالجة")}</span>
                         <span className="text-sm font-bold font-mono text-[#1C1917]">
-                          {turn.response.latency_ms} ms
+                          {turn.response.latency_ms}{" "}{t("ms", "مللي ثانية")}
                         </span>
                       </div>
                     </div>
@@ -540,9 +541,9 @@ function CognitiveQAPageContent() {
                       <div className="p-3.5 bg-[#FFFBEB] border border-[#FDE68A] rounded-xl flex items-start gap-2.5">
                         <AlertCircle className="w-4 h-4 text-[#92400E] flex-shrink-0 mt-0.5" strokeWidth={1.75} />
                         <div className="text-xs space-y-0.5">
-                          <span className="font-semibold text-[#92400E]">Metacognitive Abstention Triggered</span>
+                          <span className="font-semibold text-[#92400E]">{t("Metacognitive Abstention Triggered", "امتنع النظام عن اتخاذ القرار")}</span>
                           <p className="text-[#B45309] leading-relaxed">
-                            {turn.response.abstention_reason || "Decision exceeded acceptable risk or uncertainty bounds."}
+                            {turn.response.abstention_reason || t("Decision exceeded acceptable risk or uncertainty bounds.", "تجاوز القرار حدود المخاطر أو عدم اليقين المقبولة.")}
                           </p>
                         </div>
                       </div>
@@ -552,8 +553,8 @@ function CognitiveQAPageContent() {
                     {turn.response.candidate_scores && Object.keys(turn.response.candidate_scores).length > 0 && (
                       <div className="space-y-2 pt-2 border-t border-[#F5F3ED]">
                         <div className="flex items-center justify-between text-xs font-semibold text-[#1C1917]">
-                          <span>Candidate Comparison & Rankings</span>
-                          <span className="text-[10px] font-mono text-[#78716C]">Softmax Probability</span>
+                          <span>{t("Candidate Comparison & Rankings", "مقارنة الخيارات وترتيبها")}</span>
+                          <span className="text-[10px] font-mono text-[#78716C]">{t("Softmax Probability", "الاحتمال (Softmax)")}</span>
                         </div>
                         <div className="space-y-2">
                           {Object.entries(turn.response.candidate_scores).map(([cand, score]) => {
@@ -566,7 +567,7 @@ function CognitiveQAPageContent() {
                                     {cand}
                                     {isSelected && (
                                       <span className="text-[9px] px-1.5 py-0.2 rounded-full luxury-pill-green font-semibold">
-                                        WINNER
+                                        {t("WINNER", "الأعلى")}
                                       </span>
                                     )}
                                   </span>
@@ -593,31 +594,31 @@ function CognitiveQAPageContent() {
                     {turn.response.reasoning_evidence && (
                       <div className="space-y-2 pt-2 border-t border-[#F5F3ED]">
                         <span className="text-xs font-semibold text-[#1C1917] block">
-                          Reasoning Trace & Grounded Evidence
+                          {t("Reasoning Trace & Grounded Evidence", "خطوات التحليل والأدلة")}
                         </span>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                           {/* Active Rules */}
                           <div className="p-3 rounded-lg bg-[#FAF9F5] border border-[#E8E5DC] space-y-1">
                             <span className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">
-                              Domain Rules Evaluated
+                              {t("Domain Rules Evaluated", "القواعد التي طُبقت")}
                             </span>
                             {turn.response.reasoning_evidence.rule_activations &&
                             turn.response.reasoning_evidence.rule_activations.length > 0 ? (
                               turn.response.reasoning_evidence.rule_activations.map((r, i) => (
                                 <div key={i} className="text-[11px] font-mono text-[#1C1917] flex justify-between">
                                   <span>{r.rule_id}</span>
-                                  <span className="text-[#78716C]">wt: {r.weight}</span>
+                                  <span className="text-[#78716C]">{t("wt:", "الوزن:")}{" "}{r.weight}</span>
                                 </div>
                               ))
                             ) : (
-                              <div className="text-[11px] text-[#A8A29E] italic">Standard policy rules valid.</div>
+                              <div className="text-[11px] text-[#A8A29E] italic">{t("Standard policy rules valid.", "قواعد السياسة الأساسية مستوفاة.")}</div>
                             )}
                           </div>
 
                           {/* Safety Checks */}
                           <div className="p-3 rounded-lg bg-[#FAF9F5] border border-[#E8E5DC] space-y-1">
                             <span className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">
-                              Safety Constraint Verification
+                              {t("Safety Constraint Verification", "التحقق من ضوابط السلامة")}
                             </span>
                             {turn.response.reasoning_evidence.safety_violations &&
                             turn.response.reasoning_evidence.safety_violations.length > 0 ? (
@@ -630,7 +631,7 @@ function CognitiveQAPageContent() {
                             ) : (
                               <div className="text-[11px] text-[#166534] flex items-center gap-1">
                                 <CheckCircle2 className="w-3 h-3 flex-shrink-0" />
-                                <span>No policy violations detected.</span>
+                                <span>{t("No policy violations detected.", "لم تُرصد أي مخالفات للسياسات.")}</span>
                               </div>
                             )}
                           </div>
@@ -643,7 +644,7 @@ function CognitiveQAPageContent() {
                       <div className="space-y-2 pt-2 border-t border-[#F5F3ED]">
                         <span className="text-xs font-semibold text-[#1C1917] flex items-center gap-1.5">
                           <GitCommit className="w-3.5 h-3.5 text-[#1C1917]" strokeWidth={1.75} />
-                          Synthesized Execution Plan ({turn.response.selected_plan.steps.length} sequential steps)
+                          {t("Synthesized Execution Plan (", "خطة التنفيذ (")}{turn.response.selected_plan.steps.length}{" "}{t("sequential steps)", "خطوات متسلسلة)")}
                         </span>
                         <div className="space-y-1.5">
                           {turn.response.selected_plan.steps.map((st, i) => (
@@ -656,13 +657,13 @@ function CognitiveQAPageContent() {
                                 <span className="font-mono font-semibold text-[#1C1917]">{st.action}</span>
                                 {st.requires_approval && (
                                   <span className="text-[9px] px-1.5 py-0.2 rounded-full luxury-pill-amber font-mono font-semibold">
-                                    HUMAN GATE
+                                    {t("HUMAN GATE", "موافقة بشرية")}
                                   </span>
                                 )}
                               </div>
                               {st.estimated_risk !== undefined && (
                                 <span className="font-mono text-[10px] text-[#78716C]">
-                                  Risk: {(st.estimated_risk * 100).toFixed(0)}%
+                                  {t("Risk:", "المخاطر:")}{" "}{(st.estimated_risk * 100).toFixed(0)}%
                                 </span>
                               )}
                             </div>
@@ -674,14 +675,14 @@ function CognitiveQAPageContent() {
                     {/* 6. Context Provenance Notice */}
                     <div className="pt-2 border-t border-[#F5F3ED] flex items-center justify-between text-[10px] font-mono text-[#A8A29E]">
                       <span>
-                        Decided by: rules core (uncalibrated)
+                        {t("Decided by: rules core (uncalibrated)", "اتخذته: نواة القواعد (غير معايَرة)")}
                       </span>
                       <button
                         onClick={() => handleCopyJson(turn.response, turn.id)}
                         className="flex items-center gap-1 text-[#78716C] hover:text-[#1C1917] transition cursor-pointer"
                       >
                         {copiedId === turn.id ? <Check className="w-3 h-3 text-[#166534]" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedId === turn.id ? "Copied Raw JSON" : "Copy Payload"}</span>
+                        <span>{copiedId === turn.id ? t("Copied Raw JSON", "تم نسخ JSON") : t("Copy Payload", "نسخ البيانات")}</span>
                       </button>
                     </div>
 
@@ -689,7 +690,7 @@ function CognitiveQAPageContent() {
                     <div className="pt-2 border-t border-[#F5F3ED] space-y-1.5">
                       <span className="text-[10px] font-mono uppercase text-[#78716C] font-semibold tracking-wider flex items-center gap-1">
                         <CornerDownRight className="w-3 h-3" strokeWidth={1.75} />
-                        Suggested Follow-Up Inquiries:
+                        {t("Suggested Follow-Up Inquiries:", "أسئلة متابعة مقترحة:")}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {FOLLOW_UP_SUGGESTIONS.map((sug, i) => (
@@ -722,7 +723,7 @@ function CognitiveQAPageContent() {
             className="flex items-center gap-1.5 text-xs text-[#78716C] hover:text-[#1C1917] font-medium transition cursor-pointer"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>Optional Context & Constraints</span>
+            <span>{t("Optional Context & Constraints", "السياق والقيود (اختياري)")}</span>
             {(candidates.length > 0 || prohibited.length > 0 || goals.length > 0 || constraints.length > 0) && (
               <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
             )}
@@ -734,7 +735,7 @@ function CognitiveQAPageContent() {
               onClick={resetContextInputs}
               className="text-[11px] text-[#A8A29E] hover:text-[#9F1239] transition cursor-pointer"
             >
-              Clear Context Filters
+              {t("Clear Context Filters", "مسح السياق")}
             </button>
           )}
         </div>
@@ -746,8 +747,8 @@ function CognitiveQAPageContent() {
               {/* Candidate Actions */}
               <div className="space-y-1.5">
                 <label className="font-semibold text-[#1C1917] text-[11px] flex justify-between">
-                  <span>Candidate Actions ({candidates.length})</span>
-                  <span className="text-[#A8A29E] font-normal">Press Enter to add</span>
+                  <span>{t("Candidate Actions (", "الإجراءات المتاحة (")}{candidates.length})</span>
+                  <span className="text-[#A8A29E] font-normal">{t("Press Enter to add", "اضغط Enter للإضافة")}</span>
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -762,7 +763,7 @@ function CognitiveQAPageContent() {
                         setNewCandidate("");
                       }
                     }}
-                    placeholder="e.g. act_autoscale"
+                    placeholder={t("e.g. act_autoscale", "مثال: act_autoscale")}
                     className="flex-1 text-xs px-2.5 py-1 rounded-md luxury-input font-mono"
                   />
                   <button
@@ -791,8 +792,8 @@ function CognitiveQAPageContent() {
               {/* Prohibited Actions */}
               <div className="space-y-1.5">
                 <label className="font-semibold text-[#9F1239] text-[11px] flex justify-between">
-                  <span>Prohibited Constraints ({prohibited.length})</span>
-                  <span className="text-[#A8A29E] font-normal">Hard barred</span>
+                  <span>{t("Prohibited Constraints (", "الإجراءات المحظورة (")}{prohibited.length})</span>
+                  <span className="text-[#A8A29E] font-normal">{t("Hard barred", "محظورة تماماً")}</span>
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -807,7 +808,7 @@ function CognitiveQAPageContent() {
                         setNewProhibited("");
                       }
                     }}
-                    placeholder="e.g. act_hard_reboot"
+                    placeholder={t("e.g. act_hard_reboot", "مثال: act_hard_reboot")}
                     className="flex-1 text-xs px-2.5 py-1 rounded-md luxury-input font-mono"
                   />
                   <button
@@ -836,7 +837,7 @@ function CognitiveQAPageContent() {
               {/* Active Goals */}
               <div className="space-y-1.5">
                 <label className="font-semibold text-[#1C1917] text-[11px]">
-                  Task Goals ({goals.length})
+                  {t("Task Goals (", "أهداف المهمة (")}{goals.length})
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -851,7 +852,7 @@ function CognitiveQAPageContent() {
                         setNewGoal("");
                       }
                     }}
-                    placeholder="e.g. Restore service under 60s"
+                    placeholder={t("e.g. Restore service under 60s", "مثال: استعادة الخدمة خلال 60 ثانية")}
                     className="flex-1 text-xs px-2.5 py-1 rounded-md luxury-input"
                   />
                   <button
@@ -872,7 +873,7 @@ function CognitiveQAPageContent() {
               {/* Explicit Constraints */}
               <div className="space-y-1.5">
                 <label className="font-semibold text-[#1C1917] text-[11px]">
-                  Explicit Constraints ({constraints.length})
+                  {t("Explicit Constraints (", "القيود (")}{constraints.length})
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -887,7 +888,7 @@ function CognitiveQAPageContent() {
                         setNewConstraint("");
                       }
                     }}
-                    placeholder="e.g. Comply with ISO-27001"
+                    placeholder={t("e.g. Comply with ISO-27001", "مثال: الالتزام بمعيار ISO-27001")}
                     className="flex-1 text-xs px-2.5 py-1 rounded-md luxury-input"
                   />
                   <button
@@ -922,9 +923,9 @@ function CognitiveQAPageContent() {
               dir="auto"
               value={inputQuestion}
               onChange={(e) => setInputQuestion(e.target.value)}
-              placeholder="Ask a cognitive question, request a decision, or present an operational dilemma..."
+              placeholder={t("Ask a cognitive question, request a decision, or present an operational dilemma...", "اطرح سؤالاً أو اطلب قراراً أو اعرض مشكلة تشغيلية...")}
               disabled={submitting}
-              className="w-full text-xs px-4 py-3 rounded-xl luxury-input shadow-xs pr-10 leading-relaxed placeholder:text-[#A8A29E]"
+              className="w-full text-xs px-4 py-3 rounded-xl luxury-input shadow-xs pe-10 leading-relaxed placeholder:text-[#A8A29E]"
             />
           </div>
 
@@ -936,11 +937,11 @@ function CognitiveQAPageContent() {
             {submitting ? (
               <>
                 <Brain className="w-4 h-4 animate-spin" strokeWidth={1.75} />
-                <span>Thinking...</span>
+                <span>{t("Thinking...", "جارٍ التحليل...")}</span>
               </>
             ) : (
               <>
-                <span>Submit</span>
+                <span>{t("Submit", "إرسال")}</span>
                 <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
               </>
             )}
@@ -952,8 +953,9 @@ function CognitiveQAPageContent() {
 }
 
 export default function CognitiveQAPage() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-[#78716C]">Loading Cognitive Q&A...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-xs font-mono text-[#78716C]">{t("Loading Cognitive Q&A...", "جارٍ التحميل...")}</div>}>
       <CognitiveQAPageContent />
     </Suspense>
   );

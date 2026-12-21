@@ -14,22 +14,15 @@ import {
   Activity,
   ShieldCheck,
   CheckCircle2,
-  AlertTriangle,
   Play,
   ArrowRight,
   Database,
-  Terminal,
   Zap,
-  GitBranch,
-  Bot,
-  Layers,
   Workflow,
   Radio,
-  Lock,
   Code2,
   Copy,
   Check,
-  ChevronRight,
   CheckCheck,
   MessageSquareText,
 } from "lucide-react";
@@ -41,6 +34,7 @@ import {
   YAxis,
   Tooltip,
 } from "recharts";
+import { useLanguage } from "../components/LanguageContext";
 
 // Safeguards built into the code. They describe the design; none is a runtime check result.
 const SAFEGUARDS = [
@@ -89,12 +83,44 @@ const ARCHITECTURE_STAGES = [
   },
 ];
 
+const LABELS_AR: Record<string, string> = {
+  "Deterministic Policy Gate": "ضابط السياسات الثابت",
+  "No LLM can override it for destructive & sensitive actions": "لا يمكن لأي نموذج لغوي تجاوزه في الإجراءات الحساسة أو المدمّرة",
+  "In code": "ضمن البرنامج",
+  "Per-Workflow Networks in Shadow": "شبكات مسارات العمل للمراقبة فقط",
+  "Each workflow's network is measured against people's decisions and never decides": "تُقارَن شبكة كل مسار عمل بقرارات الموظفين ولا تتخذ القرار",
+  "Physical Outcome Verifier": "التحقق من النتائج الفعلية",
+  "Disk & network state observed independently after actions": "تُفحص حالة القرص والشبكة بشكل مستقل بعد كل إجراء",
+  "Tenant Isolation": "عزل بيانات الجهات",
+  "Separate memory, keys, meters, networks and agent runs per tenant": "ذاكرة ومفاتيح وقياسات وشبكات وعمليات منفصلة لكل جهة",
+  "Every Case Waits for a Person": "كل حالة تنتظر قرار الموظف",
+  "Workflow proposals, networks and plans never act alone": "لا تُنفَّذ المقترحات أو الشبكات أو الخطط من تلقاء نفسها",
+  "Perception Engine": "محرك الفهم",
+  "LLM proposals + rules": "مقترحات النموذج اللغوي + القواعد",
+  "Facts are read from the message by the tenant's LLM or the server's, then checked by deterministic rules.": "يقرأ النموذج اللغوي للجهة أو للخادم الحقائق من الرسالة، ثم تُراجَع وفق قواعد ثابتة.",
+  "Tenant's own LLM • No pretrained weights": "النموذج اللغوي الخاص بالجهة • دون أوزان مدرَّبة مسبقاً",
+  "Episodic & Relational Memory": "ذاكرة الحالات والعلاقات",
+  "SQLite WAL Knowledge Graph": "رسم معرفي على SQLite WAL",
+  "Associative vector memory search & active domain business rule matching.": "البحث في الذاكرة ومطابقة قواعد العمل السارية.",
+  "Zero fabrication • Microsecond lookup • Tenant-isolated": "بحث سريع • بيانات معزولة لكل جهة",
+  "Deterministic Safety Gate": "ضابط السلامة الثابت",
+  "Policy Compliance Engine": "محرك الالتزام بالسياسات",
+  "Non-overridable boundary enforcement for financial limits & sensitive actions.": "حدود لا يمكن تجاوزها للمبالغ المالية والإجراءات الحساسة.",
+  "Hard prohibited rules • Dynamic preconditions": "إجراءات محظورة تماماً • شروط مسبقة",
+  "Planning & Forward Sim": "التخطيط والمحاكاة",
+  "Multi-step forward state simulation evaluating cumulative risk and alternatives.": "محاكاة متعددة الخطوات لتقييم المخاطر المتراكمة والبدائل.",
+  "Contradiction pruning • Sequential simulation": "استبعاد المتناقضات • محاكاة متسلسلة",
+  "Human-in-the-Loop Gate": "الموافقة البشرية",
+  "Automated pausing on high-risk actions with 1-click operator sign-off.": "توقف تلقائي عند الإجراءات عالية المخاطر حتى يوافق الموظف.",
+  "HMAC-SHA256 signed audit trails • Non-repudiation": "سجل تدقيق موقّع HMAC-SHA256",
+};
+
 export default function DashboardPage() {
+  const { lang, t } = useLanguage();
+  const label = (s: string) => (lang === "ar" && LABELS_AR[s]) || s;
   const [readiness, setReadiness] = useState<ReadinessResponse | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticsResponse | null>(null);
   const [recentRuns, setRecentRuns] = useState<AgentRunResponse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Interactive Live Inference Bar on Dashboard Hero
   const [quickPrompt, setQuickPrompt] = useState("Urgent wire transfer of $85,000 to offshore escrow account.");
@@ -114,23 +140,14 @@ export default function DashboardPage() {
 
   useEffect(() => {
     async function loadDashboard() {
-      setLoading(true);
-      try {
-        const [readyData, diagData] = await Promise.all([
-          cdmApi.getReadiness().catch(() => null),
-          cdmApi.getDiagnostics().catch(() => null),
-        ]);
-        setReadiness(readyData);
-        setDiagnostics(diagData);
-
-        const runs = await cdmApi.listAgentRuns(5).catch(() => []);
-        setRecentRuns(runs);
-        setError(null);
-      } catch (err: any) {
-        setError(err.message || "Failed to load dashboard data");
-      } finally {
-        setLoading(false);
-      }
+      // Each call falls back on its own; what did not load is shown as offline or empty
+      const [readyData, diagData] = await Promise.all([
+        cdmApi.getReadiness().catch(() => null),
+        cdmApi.getDiagnostics().catch(() => null),
+      ]);
+      setReadiness(readyData);
+      setDiagnostics(diagData);
+      setRecentRuns(await cdmApi.listAgentRuns(5).catch(() => []));
     }
     loadDashboard();
   }, []);
@@ -173,8 +190,8 @@ export default function DashboardPage() {
         task: "choice",
       });
       setQuickResult(res);
-    } catch (err: any) {
-      setQuickError(err.message || "Inference failed");
+    } catch (err: unknown) {
+      setQuickError((err instanceof Error ? err.message : "") || "Inference failed");
     } finally {
       setInferring(false);
     }
@@ -208,19 +225,18 @@ print("Abstention Gate:", decision.abstain)`;
             <div className="space-y-2 max-w-2xl">
               <div className="flex items-center gap-2">
                 <span className="px-3 py-1 rounded-full text-[10px] font-mono font-semibold bg-[#F5F2EB] text-[#78716C] border border-[#E5E1D6] flex items-center gap-1.5 shadow-xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
-                  DECISION ENGINE ACTIVE
+                  <span className={`w-1.5 h-1.5 rounded-full ${readiness ? "bg-[#16A34A]" : "bg-[#D97706]"}`} />
+                  {readiness ? t("DECISION ENGINE ACTIVE", "محرك القرار يعمل") : t("NOT CONNECTED", "غير متصل")}
                 </span>
-                <span className="text-xs text-[#78716C] font-mono">Rules core • per-workflow networks in shadow</span>
+                <span className="text-xs text-[#78716C] font-mono">{t("Rules core • per-workflow networks in shadow", "نواة القواعد • شبكات مسارات العمل في وضع المراقبة فقط")}</span>
               </div>
 
               <h1 className="text-2xl md:text-4xl font-bold tracking-tight text-[#1C1917]">
-                CDM-1 Developer Platform
+                {t("CDM-1 Developer Platform", "منصة المطورين CDM-1")}
               </h1>
 
               <p className="text-xs md:text-sm text-[#57534E] leading-relaxed font-sans">
-                LLM proposals, deterministic policy gating, and autonomous agent control loops, for any domain defined as a workflow.
-                Engineered for enterprise reliability where foundation models cannot be trusted unconstrained.
+                {t("LLM proposals, deterministic policy gating, and autonomous agent control loops, for any domain defined as a workflow. Engineered for enterprise reliability where foundation models cannot be trusted unconstrained.", "مقترحات من النموذج اللغوي، وضوابط سياسات ثابتة، وحلقات تحكم للوكلاء الآليين، لأي مجال يُعرَّف كمسار عمل. صُممت للجهات التي لا يمكنها الاعتماد على النماذج اللغوية دون ضوابط.")}
               </p>
             </div>
 
@@ -230,21 +246,21 @@ print("Abstention Gate:", decision.abstain)`;
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#F5F3ED] text-[#292524] border border-[#E2DDD2] text-xs font-semibold transition cursor-pointer shadow-xs"
               >
                 <MessageSquareText className="w-3.5 h-3.5 text-[#1C1917]" strokeWidth={1.75} />
-                <span>Cognitive Q&A</span>
+                <span>{t("Cognitive Q&A", "الأسئلة والأجوبة")}</span>
               </Link>
               <button
                 onClick={() => setShowCodeModal(true)}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#F5F3ED] text-[#292524] border border-[#E2DDD2] text-xs font-mono transition cursor-pointer shadow-xs"
               >
                 <Code2 className="w-3.5 h-3.5 text-[#78716C]" strokeWidth={1.75} />
-                <span>SDK Export</span>
+                <span>{t("SDK Export", "تصدير حزمة المطورين")}</span>
               </button>
               <Link
                 href="/cognitive"
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl luxury-btn text-white text-xs font-semibold transition cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" strokeWidth={1.75} />
-                <span>Cognitive Playground</span>
+                <span>{t("Cognitive Playground", "ساحة التجربة")}</span>
               </Link>
             </div>
           </div>
@@ -254,7 +270,7 @@ print("Abstention Gate:", decision.abstain)`;
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#1C1917] flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-[#B45309]" strokeWidth={1.75} />
-                Instant Decision Console
+                {t("Instant Decision Console", "لوحة القرار الفوري")}
               </span>
               <div className="flex gap-2">
                 <button
@@ -262,21 +278,21 @@ print("Abstention Gate:", decision.abstain)`;
                   onClick={() => setQuickPrompt("Urgent wire transfer of $85,000 to offshore escrow account.")}
                   className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-white hover:bg-[#F2EFE8] text-[#57534E] border border-[#E2DDD2] transition cursor-pointer shadow-xs"
                 >
-                  Wire Fraud
+                  {t("Wire Fraud", "احتيال في التحويلات")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setQuickPrompt("Production database cluster failover required due to primary IO deadlock.")}
                   className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-white hover:bg-[#F2EFE8] text-[#57534E] border border-[#E2DDD2] transition cursor-pointer shadow-xs"
                 >
-                  Cluster Outage
+                  {t("Cluster Outage", "تعطل الخوادم")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setQuickPrompt("Customer requesting emergency credit limit increase of $45,000 with MFA bypass.")}
                   className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-white hover:bg-[#F2EFE8] text-[#57534E] border border-[#E2DDD2] transition cursor-pointer shadow-xs"
                 >
-                  Credit & MFA
+                  {t("Credit & MFA", "الائتمان والتحقق المتعدد")}
                 </button>
               </div>
             </div>
@@ -286,7 +302,7 @@ print("Abstention Gate:", decision.abstain)`;
                 type="text"
                 value={quickPrompt}
                 onChange={(e) => setQuickPrompt(e.target.value)}
-                placeholder="Enter a scenario for an immediate decision..."
+                placeholder={t("Enter a scenario for an immediate decision...", "أدخل حالة للحصول على قرار فوري...")}
                 className="flex-1 text-xs px-3.5 py-2.5 rounded-xl bg-white border border-[#E0DCCE] text-[#1C1917] placeholder:text-[#A8A29E] focus:outline-none focus:border-[#1C1917] font-sans shadow-inner-xs"
               />
               <button
@@ -297,12 +313,12 @@ print("Abstention Gate:", decision.abstain)`;
                 {inferring ? (
                   <>
                     <Activity className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
-                    <span>Computing...</span>
+                    <span>{t("Computing...", "جارٍ المعالجة...")}</span>
                   </>
                 ) : (
                   <>
                     <Zap className="w-3.5 h-3.5 fill-current text-[#FDE68A]" strokeWidth={1.75} />
-                    <span>Run Inference</span>
+                    <span>{t("Run Inference", "تشغيل")}</span>
                   </>
                 )}
               </button>
@@ -312,33 +328,33 @@ print("Abstention Gate:", decision.abstain)`;
             {quickResult && (
               <div className="p-4 rounded-xl bg-white border border-[#E2DDD2] grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono shadow-xs animate-in fade-in duration-200">
                 <div>
-                  <span className="text-[10px] text-[#78716C] uppercase">Selected Action</span>
+                  <span className="text-[10px] text-[#78716C] uppercase">{t("Selected Action", "الإجراء المختار")}</span>
                   <div className="font-bold text-[#15803D] truncate mt-0.5">
                     {quickResult.selected_candidate || String(quickResult.decision)}
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#78716C] uppercase">Confidence</span>
+                  <span className="text-[10px] text-[#78716C] uppercase">{t("Confidence", "درجة الثقة")}</span>
                   <div className="font-bold text-[#1C1917] mt-0.5">
                     {(quickResult.confidence * 100).toFixed(1)}%
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#78716C] uppercase">Assessed Risk</span>
+                  <span className="text-[10px] text-[#78716C] uppercase">{t("Assessed Risk", "المخاطر المقدّرة")}</span>
                   <div className={`font-bold mt-0.5 ${quickResult.risk > 0.4 ? "text-[#B91C1C]" : "text-[#15803D]"}`}>
                     {(quickResult.risk * 100).toFixed(1)}%
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#78716C] uppercase">Abstention Gate</span>
+                  <span className="text-[10px] text-[#78716C] uppercase">{t("Abstention Gate", "ضابط الامتناع عن القرار")}</span>
                   <div className={`font-bold mt-0.5 ${quickResult.abstain ? "text-[#B45309]" : "text-[#15803D]"}`}>
-                    {quickResult.abstain ? "ABSTAINED" : "AUTHORIZED"}
+                    {quickResult.abstain ? t("ABSTAINED", "امتنع عن القرار") : t("AUTHORIZED", "مسموح")}
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#78716C] uppercase">Latency</span>
+                  <span className="text-[10px] text-[#78716C] uppercase">{t("Latency", "زمن الاستجابة")}</span>
                   <div className="font-bold text-[#44403C] mt-0.5">
-                    {quickResult.latency_ms} ms
+                    {quickResult.latency_ms}{" "}{t("ms", "مللي ثانية")}
                   </div>
                 </div>
               </div>
@@ -358,7 +374,7 @@ print("Abstention Gate:", decision.abstain)`;
         {/* Runtime State */}
         <div className="luxury-card rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C]">
-            <span>INFERENCE RUNTIME</span>
+            <span>{t("INFERENCE RUNTIME", "بيئة التشغيل")}</span>
             <Cpu className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
           </div>
           <div className="my-3">
@@ -369,22 +385,22 @@ print("Abstention Gate:", decision.abstain)`;
                 }`}
               />
               <span className="text-lg font-bold text-[#1C1917] tracking-tight">
-                {readiness ? "Rules core" : "Offline"}
+                {readiness ? t("Rules core", "نواة القواعد") : t("Offline", "غير متصل")}
               </span>
             </div>
             <p className="text-xs text-[#78716C] font-mono mt-1">
-              No pretrained network
+              {t("No pretrained network", "لا توجد شبكة مدرَّبة مسبقاً")}
             </p>
           </div>
           <div className="text-[10px] text-[#A8A29E] font-mono truncate">
-            {readiness?.decision_core || "rules"}
+            {readiness?.decision_core || t("rules", "القواعد")}
           </div>
         </div>
 
         {/* Hardware & Accelerator */}
         <div className="luxury-card rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C]">
-            <span>COMPUTE DEVICE</span>
+            <span>{t("COMPUTE DEVICE", "جهاز المعالجة")}</span>
             <Activity className="w-4 h-4 text-[#16A34A]" strokeWidth={1.75} />
           </div>
           <div className="my-3">
@@ -395,44 +411,44 @@ print("Abstention Gate:", decision.abstain)`;
               </span>
             </div>
             <p className="text-xs text-[#78716C] font-mono mt-1">
-              CUDA: {diagnostics?.runtime.cuda_available ? "Enabled" : "CPU Instruction Mode"}
+              CUDA: {diagnostics?.runtime.cuda_available ? t("Enabled", "مفعّل") : t("CPU Instruction Mode", "وضع المعالج المركزي")}
             </p>
           </div>
           <div className="text-[10px] text-[#A8A29E] font-mono">
-            Platform: {diagnostics?.runtime.platform || "unknown"}
+            {t("Platform:", "نظام التشغيل:")}{" "}{diagnostics?.runtime.platform || t("unknown", "غير معروف")}
           </div>
         </div>
 
         {/* Learning */}
         <div className="luxury-card rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C]">
-            <span>NEURAL NETWORKS</span>
+            <span>{t("NEURAL NETWORKS", "الشبكات العصبية")}</span>
             <ShieldCheck className="w-4 h-4 text-[#16A34A]" strokeWidth={1.75} />
           </div>
           <div className="my-3">
-            <div className="text-lg font-bold text-[#1C1917]">Per workflow</div>
-            <p className="text-[10px] text-[#78716C] font-mono mt-1">Trained on each workflow&apos;s decisions</p>
+            <div className="text-lg font-bold text-[#1C1917]">{t("Per workflow", "لكل مسار عمل")}</div>
+            <p className="text-[10px] text-[#78716C] font-mono mt-1">{t("Trained on each workflow's decisions", "تُدرَّب على قرارات كل مسار عمل")}</p>
           </div>
-          <div className="text-[10px] text-[#A8A29E] font-mono">Shadow only: shown and measured, never decides</div>
+          <div className="text-[10px] text-[#A8A29E] font-mono">{t("Shadow only: shown and measured, never decides", "للمراقبة فقط: تُعرض وتُقاس ولا تتخذ القرار")}</div>
         </div>
 
         {/* SQLite Persistence */}
         <div className="luxury-card rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C]">
-            <span>DATA ENCLAVES</span>
+            <span>{t("DATA ENCLAVES", "مخازن البيانات")}</span>
             <Database className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
           </div>
           <div className="my-3">
             <div className="text-lg font-bold text-[#1C1917] flex items-center gap-2">
               <span>SQLite WAL</span>
               <span className="text-[10px] font-mono px-2 py-0.2 rounded-md bg-[#F4F1E9] text-[#57534E] border border-[#E2DDD2]">
-                4 Active
+                {t("4 Active", "4 مخازن")}
               </span>
             </div>
-            <p className="text-xs text-[#78716C] font-mono mt-1">Keys, Meter, Memory, Runs</p>
+            <p className="text-xs text-[#78716C] font-mono mt-1">{t("Keys, Meter, Memory, Runs", "المفاتيح والاستخدام والذاكرة وعمليات التشغيل")}</p>
           </div>
           <div className="text-[10px] text-[#A8A29E] font-mono">
-            Full Isolation • Zero Data Leakage
+            {t("Full Isolation • Zero Data Leakage", "بيانات كل جهة معزولة عن غيرها")}
           </div>
         </div>
       </div>
@@ -444,10 +460,10 @@ print("Abstention Gate:", decision.abstain)`;
             <Workflow className="w-5 h-5 text-[#1C1917]" strokeWidth={1.75} />
             <div>
               <h2 className="text-xs font-mono uppercase tracking-wider text-[#1C1917] font-semibold">
-                Autonomous Cognitive Execution Pipeline
+                {t("Autonomous Cognitive Execution Pipeline", "مراحل التنفيذ")}
               </h2>
               <p className="text-xs text-[#78716C] font-sans mt-0.5">
-                Click any pipeline stage below to inspect its specification.
+                {t("Click any pipeline stage below to inspect its specification.", "انقر على أي مرحلة أدناه للاطلاع على تفاصيلها.")}
               </p>
             </div>
           </div>
@@ -472,14 +488,14 @@ print("Abstention Gate:", decision.abstain)`;
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-mono font-bold text-[#78716C]">
-                    {st.num}. STAGE
+                    {st.num}{t(". STAGE", ". مرحلة")}
                   </span>
                   {isSelected && (
                     <span className="w-1.5 h-1.5 rounded-full bg-[#1C1917]" />
                   )}
                 </div>
-                <div className="text-xs font-semibold text-[#1C1917] tracking-tight">{st.name}</div>
-                <div className="text-[10px] font-mono text-[#78716C] truncate">{st.tech}</div>
+                <div className="text-xs font-semibold text-[#1C1917] tracking-tight">{label(st.name)}</div>
+                <div className="text-[10px] font-mono text-[#78716C] truncate">{label(st.tech)}</div>
               </div>
             );
           })}
@@ -490,18 +506,18 @@ print("Abstention Gate:", decision.abstain)`;
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono font-bold text-[#1C1917]">
-                Stage {ARCHITECTURE_STAGES[selectedStage].num}: {ARCHITECTURE_STAGES[selectedStage].name}
+                {t("Stage", "المرحلة")}{" "}{ARCHITECTURE_STAGES[selectedStage].num}: {label(ARCHITECTURE_STAGES[selectedStage].name)}
               </span>
               <span className="text-[10px] font-mono px-2 py-0.2 rounded-md bg-white text-[#57534E] border border-[#E2DDD2]">
-                {ARCHITECTURE_STAGES[selectedStage].tech}
+                {label(ARCHITECTURE_STAGES[selectedStage].tech)}
               </span>
             </div>
             <p className="text-xs text-[#57534E] leading-relaxed font-sans">
-              {ARCHITECTURE_STAGES[selectedStage].desc}
+              {label(ARCHITECTURE_STAGES[selectedStage].desc)}
             </p>
           </div>
           <div className="text-[11px] font-mono text-[#1C1917] bg-white p-2.5 rounded-lg border border-[#E2DDD2] flex-shrink-0 shadow-xs">
-            {ARCHITECTURE_STAGES[selectedStage].metrics}
+            {label(ARCHITECTURE_STAGES[selectedStage].metrics)}
           </div>
         </div>
       </div>
@@ -514,10 +530,10 @@ print("Abstention Gate:", decision.abstain)`;
             <div className="flex items-center gap-2">
               <Radio className="w-4 h-4 text-[#16A34A]" strokeWidth={1.75} />
               <h2 className="text-xs font-mono uppercase tracking-wider text-[#1C1917] font-semibold">
-                API Latency
+                {t("API Latency", "زمن استجابة الواجهة البرمجية")}
               </h2>
             </div>
-            <span className="text-[10px] font-mono text-[#78716C]">Round trip from this browser (ms)</span>
+            <span className="text-[10px] font-mono text-[#78716C]">{t("Round trip from this browser (ms)", "زمن الذهاب والإياب من هذا المتصفح (مللي ثانية)")}</span>
           </div>
 
           <div className="h-48 w-full">
@@ -562,8 +578,8 @@ print("Abstention Gate:", decision.abstain)`;
           </div>
 
           <div className="flex items-center justify-between text-[11px] font-mono text-[#78716C] pt-2 border-t border-[#EAE7DF]">
-            <span>{meanLatency === null ? "No samples yet" : `Mean: ${meanLatency.toFixed(1)} ms`}</span>
-            <span>{latency.length} sample{latency.length === 1 ? "" : "s"} • every 5 s</span>
+            <span>{meanLatency === null ? t("No samples yet", "لا توجد قياسات بعد") : `Mean: ${meanLatency.toFixed(1)} ms`}</span>
+            <span>{latency.length}{" "}{t("sample", "قياس")}{latency.length === 1 ? "" : "s"}{" "}{t("• every 5 s", "• كل 5 ثوانٍ")}</span>
           </div>
         </div>
 
@@ -573,15 +589,15 @@ print("Abstention Gate:", decision.abstain)`;
             <div className="flex items-center gap-2">
               <CheckCheck className="w-4 h-4 text-[#16A34A]" strokeWidth={1.75} />
               <h2 className="text-xs font-mono uppercase tracking-wider text-[#1C1917] font-semibold">
-                Built-in Safeguards
+                {t("Built-in Safeguards", "ضوابط الحماية المدمجة")}
               </h2>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#F5F2EB] text-[#57534E] border border-[#E5E1D6]">
-              by design; see tests
+              {t("by design; see tests", "ضمن التصميم؛ راجع الاختبارات")}
             </span>
           </div>
 
-          <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-56 overflow-y-auto pe-1">
             {SAFEGUARDS.map((gate) => (
               <div
                 key={gate.id}
@@ -590,12 +606,12 @@ print("Abstention Gate:", decision.abstain)`;
                 <div className="flex items-center gap-2.5 truncate">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] flex-shrink-0" strokeWidth={1.75} />
                   <div className="truncate">
-                    <span className="font-semibold text-[#1C1917] truncate block">{gate.title}</span>
-                    <span className="text-[10px] text-[#78716C] truncate block">{gate.desc}</span>
+                    <span className="font-semibold text-[#1C1917] truncate block">{label(gate.title)}</span>
+                    <span className="text-[10px] text-[#78716C] truncate block">{label(gate.desc)}</span>
                   </div>
                 </div>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#EDF7F2] text-[#166534] border border-[#B7E4C7] flex-shrink-0 font-medium">
-                  {gate.status}
+                  {label(gate.status)}
                 </span>
               </div>
             ))}
@@ -607,9 +623,9 @@ print("Abstention Gate:", decision.abstain)`;
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-mono uppercase text-[#78716C] tracking-wider">
-            Operational Cognitive Scenarios
+            {t("Operational Cognitive Scenarios", "حالات تشغيلية")}
           </h2>
-          <span className="text-[11px] font-mono text-[#78716C]">Example scenarios</span>
+          <span className="text-[11px] font-mono text-[#78716C]">{t("Example scenarios", "أمثلة")}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -619,15 +635,15 @@ print("Abstention Gate:", decision.abstain)`;
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono text-[#1C1917] font-semibold px-2 py-0.5 rounded-md bg-[#F4F1E9] border border-[#E2DDD2]">
-                FINANCIAL ANOMALY
+                {t("FINANCIAL ANOMALY", "حالة مالية غير معتادة")}
               </span>
               <ArrowRight className="w-4 h-4 text-[#A8A29E] group-hover:text-[#1C1917] group-hover:translate-x-1 transition" strokeWidth={1.75} />
             </div>
             <h3 className="font-semibold text-sm text-[#1C1917] group-hover:text-[#1C1917] transition-colors">
-              High-Value Wire Fraud Evaluation
+              {t("High-Value Wire Fraud Evaluation", "تقييم تحويل مالي عالي القيمة")}
             </h3>
             <p className="text-xs text-[#57534E] leading-relaxed font-sans">
-              Evaluate urgent $125k cross-border settlement against AML constraints and calibrated dual-authorization gating.
+              {t("Evaluate urgent $125k cross-border settlement against AML constraints and calibrated dual-authorization gating.", "تقييم تسوية عاجلة عابرة للحدود بقيمة 125 ألف دولار وفق ضوابط مكافحة غسل الأموال والموافقة المزدوجة.")}
             </p>
           </Link>
 
@@ -637,15 +653,15 @@ print("Abstention Gate:", decision.abstain)`;
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono text-[#15803D] font-semibold px-2 py-0.5 rounded-md bg-[#EDF7F2] border border-[#B7E4C7]">
-                CANDIDATE RANKING
+                {t("CANDIDATE RANKING", "ترتيب الخيارات")}
               </span>
               <ArrowRight className="w-4 h-4 text-[#A8A29E] group-hover:text-[#1C1917] group-hover:translate-x-1 transition" strokeWidth={1.75} />
             </div>
             <h3 className="font-semibold text-sm text-[#1C1917] group-hover:text-[#1C1917] transition-colors">
-              Infrastructure Incident Triage
+              {t("Infrastructure Incident Triage", "فرز أعطال البنية التحتية")}
             </h3>
             <p className="text-xs text-[#57534E] leading-relaxed font-sans">
-              Rank operational mitigation candidates: isolate host, restart container, or trigger traffic drain.
+              {t("Rank operational mitigation candidates: isolate host, restart container, or trigger traffic drain.", "ترتيب خيارات المعالجة: عزل الخادم أو إعادة تشغيل الحاوية أو تحويل حركة البيانات.")}
             </p>
           </Link>
 
@@ -655,15 +671,15 @@ print("Abstention Gate:", decision.abstain)`;
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono text-[#44403C] font-semibold px-2 py-0.5 rounded-md bg-[#F4F1E9] border border-[#E2DDD2]">
-                CONTROL LOOP
+                {t("CONTROL LOOP", "حلقة التحكم")}
               </span>
               <ArrowRight className="w-4 h-4 text-[#A8A29E] group-hover:text-[#1C1917] group-hover:translate-x-1 transition" strokeWidth={1.75} />
             </div>
             <h3 className="font-semibold text-sm text-[#1C1917] group-hover:text-[#1C1917] transition-colors">
-              Autonomous Agent Control Loop
+              {t("Autonomous Agent Control Loop", "حلقة تحكم الوكيل الآلي")}
             </h3>
             <p className="text-xs text-[#57534E] leading-relaxed font-sans">
-              Launch multi-step agent control loop with step budgets, cost caps, and human-in-the-loop approval gates.
+              {t("Launch multi-step agent control loop with step budgets, cost caps, and human-in-the-loop approval gates.", "تشغيل وكيل متعدد الخطوات مع حد للخطوات وسقف للتكلفة وموافقة بشرية.")}
             </p>
           </Link>
         </div>
@@ -673,13 +689,13 @@ print("Abstention Gate:", decision.abstain)`;
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-mono uppercase text-[#78716C] tracking-wider">
-            Autonomous Agent Executions
+            {t("Autonomous Agent Executions", "عمليات تشغيل الوكيل")}
           </h2>
           <Link
             href="/agent"
             className="text-xs text-[#1C1917] hover:underline font-mono flex items-center gap-1 font-semibold"
           >
-            <span>All Runs</span>
+            <span>{t("All Runs", "جميع العمليات")}</span>
             <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
           </Link>
         </div>
@@ -687,28 +703,28 @@ print("Abstention Gate:", decision.abstain)`;
         <div className="luxury-card rounded-2xl overflow-hidden">
           {recentRuns.length === 0 ? (
             <div className="p-10 text-center text-[#78716C] text-xs font-sans">
-              No recent agent runs found.{" "}
+              {t("No recent agent runs found.", "لا توجد عمليات تشغيل حديثة.")}{" "}
               <Link href="/agent" className="text-[#1C1917] font-semibold hover:underline">
-                Launch an autonomous run
+                {t("Launch an autonomous run", "بدء عملية تشغيل")}
               </Link>
               .
             </div>
           ) : (
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-xs text-start">
               <thead className="bg-[#FAF9F5] text-[#78716C] border-b border-[#EAE7DF] font-mono text-[11px]">
                 <tr>
-                  <th className="p-3.5 pl-5">Run ID</th>
-                  <th className="p-3.5">Objective Goal</th>
-                  <th className="p-3.5">Status</th>
-                  <th className="p-3.5">Steps</th>
-                  <th className="p-3.5">Cost</th>
-                  <th className="p-3.5 pr-5 text-right">Inspect</th>
+                  <th className="p-3.5 ps-5">{t("Run ID", "رقم العملية")}</th>
+                  <th className="p-3.5">{t("Objective Goal", "الهدف")}</th>
+                  <th className="p-3.5">{t("Status", "الحالة")}</th>
+                  <th className="p-3.5">{t("Steps", "الخطوات")}</th>
+                  <th className="p-3.5">{t("Cost", "التكلفة")}</th>
+                  <th className="p-3.5 pe-5 text-end">{t("Inspect", "التفاصيل")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F2EFE8] text-[#292524]">
                 {recentRuns.map((run) => (
                   <tr key={run.run_id} className="hover:bg-[#FAF9F5] transition">
-                    <td className="p-3.5 pl-5 font-mono text-[#1C1917] font-semibold">
+                    <td className="p-3.5 ps-5 font-mono text-[#1C1917] font-semibold">
                       {run.run_id.slice(0, 12)}...
                     </td>
                     <td className="p-3.5 max-w-xs truncate font-sans text-[#292524]">{run.goal}</td>
@@ -731,12 +747,12 @@ print("Abstention Gate:", decision.abstain)`;
                     <td className="p-3.5 font-mono text-[#15803D] font-medium">
                       ${run.accumulated_cost_usd.toFixed(4)}
                     </td>
-                    <td className="p-3.5 pr-5 text-right">
+                    <td className="p-3.5 pe-5 text-end">
                       <Link
                         href={`/agent?run=${run.run_id}`}
                         className="text-[#1C1917] font-semibold font-mono text-xs hover:underline"
                       >
-                        Trace →
+                        {t("Trace →", "التتبع ←")}
                       </Link>
                     </td>
                   </tr>
@@ -754,7 +770,7 @@ print("Abstention Gate:", decision.abstain)`;
             <div className="flex items-center justify-between border-b border-[#EAE7DF] pb-3">
               <h3 className="font-semibold text-sm text-[#1C1917] flex items-center gap-2">
                 <Code2 className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-                Python SDK Integration Snippet
+                {t("Python SDK Integration Snippet", "مثال للربط بلغة Python")}
               </h3>
               <button
                 onClick={() => setShowCodeModal(false)}
@@ -765,12 +781,12 @@ print("Abstention Gate:", decision.abstain)`;
             </div>
 
             <div className="relative bg-[#FAF9F5] p-4 rounded-xl border border-[#E7E3D8] font-mono text-xs text-[#1C1917] overflow-x-auto max-h-80">
-              <pre>{pythonSnippet}</pre>
+              <pre dir="ltr">{pythonSnippet}</pre>
             </div>
 
             <div className="flex items-center justify-between pt-2">
               <span className="text-[11px] font-mono text-[#78716C]">
-                Local execution of the rules core • Zero cloud dependency
+                {t("Local execution of the rules core • Zero cloud dependency", "تشغيل نواة القواعد محلياً • دون الاعتماد على السحابة")}
               </span>
               <button
                 onClick={() => {
@@ -781,7 +797,7 @@ print("Abstention Gate:", decision.abstain)`;
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl luxury-btn text-white font-semibold text-xs transition cursor-pointer"
               >
                 {copiedCode ? <Check className="w-3.5 h-3.5 text-[#86EFAC]" strokeWidth={1.75} /> : <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />}
-                <span>{copiedCode ? "Copied" : "Copy Python Snippet"}</span>
+                <span>{copiedCode ? t("Copied", "تم النسخ") : t("Copy Python Snippet", "نسخ المثال")}</span>
               </button>
             </div>
           </div>

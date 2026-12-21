@@ -6,28 +6,13 @@ import {
   DecisionRequest,
   DecisionResponse,
 } from "../../lib/cdm-api";
-import {
-  GitBranch,
-  Play,
-  RotateCcw,
-  CheckCircle2,
-  AlertTriangle,
-  Scale,
-  Sparkles,
-  Percent,
-  TrendingUp,
-  AlertCircle,
-  Copy,
-  Check,
-  Code2,
-  Terminal,
-  ShieldCheck,
-  ShieldAlert,
-} from "lucide-react";
+import { GitBranch, Play, Scale, AlertCircle, Copy, Check, Code2, ShieldAlert } from "lucide-react";
+import { useLanguage } from "../../components/LanguageContext";
 
 type TaskType = "choice" | "binary" | "score" | "predict";
 
 export default function DecisionExplorerPage() {
+  const { t } = useLanguage();
   const [task, setTask] = useState<TaskType>("choice");
   const [text, setText] = useState("Critical node failure detected in cluster us-west-2 with high memory pressure.");
   const [featuresJson, setFeaturesJson] = useState('{\n  "urgency_level": 2,\n  "domain": 0,\n  "memory_pressure": 0.94\n}');
@@ -48,17 +33,17 @@ export default function DecisionExplorerPage() {
 
   const handleRun = async () => {
     if (!text.trim()) {
-      setError("Please provide input inquiry or narrative text.");
+      setError(t("Please provide input inquiry or narrative text.", "يُرجى إدخال نص الاستفسار."));
       return;
     }
 
-    let parsedFeatures: Record<string, any> = {};
+    let parsedFeatures: Record<string, unknown> = {};
     try {
       if (featuresJson.trim()) {
         parsedFeatures = JSON.parse(featuresJson);
       }
     } catch {
-      setError("Structured Features must be valid JSON.");
+      setError(t("Structured Features must be valid JSON.", "يجب أن تكون البيانات المنظمة بصيغة JSON صحيحة."));
       return;
     }
 
@@ -82,8 +67,8 @@ export default function DecisionExplorerPage() {
       else res = await cdmApi.createDecision(req);
 
       setResult(res);
-    } catch (err: any) {
-      setError(err.message || "Decision request failed");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || t("Decision request failed", "تعذّر طلب القرار."));
     } finally {
       setLoading(false);
     }
@@ -108,14 +93,14 @@ export default function DecisionExplorerPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-[#1C1917] tracking-tight">
-              Decision Intelligence Explorer
+              {t("Decision Intelligence Explorer", "مستكشف القرارات")}
             </h1>
             <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full luxury-pill-neutral">
               POST /v1/decisions
             </span>
           </div>
           <p className="text-xs text-[#78716C] mt-1.5 leading-relaxed">
-            Legacy fixed-field decision endpoints (rules core): candidate ranking, binary classification, scoring, and outcome estimation. New work uses workflows.
+            {t("Legacy fixed-field decision endpoints (rules core): candidate ranking, binary classification, scoring, and outcome estimation. New work uses workflows.", "واجهات القرار القديمة ذات الحقول الثابتة (نواة القواعد): ترتيب الخيارات والتصنيف والتقييم وتقدير النتائج. تُستخدم مسارات العمل للأعمال الجديدة.")}
           </p>
         </div>
 
@@ -147,10 +132,10 @@ export default function DecisionExplorerPage() {
           <div className="luxury-card p-4 rounded-xl space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-[#1C1917]">
-                Inquiry / Narrative Text
+                {t("Inquiry / Narrative Text", "نص الاستفسار")}
               </label>
               <span className="text-[10px] font-mono luxury-pill-neutral px-2 py-0.5 rounded-full font-semibold">
-                Modality: {task}
+                {t("Modality:", "النوع:")}{" "}{task}
               </span>
             </div>
             <textarea
@@ -158,14 +143,14 @@ export default function DecisionExplorerPage() {
               dir="auto"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Operational observation text..."
+              placeholder={t("Operational observation text...", "نص الملاحظة...")}
               className="w-full text-xs p-3 rounded-lg luxury-input placeholder:text-[#A8A29E] leading-relaxed resize-y"
             />
           </div>
 
           <div className="luxury-card p-4 rounded-xl space-y-2">
             <label className="text-xs font-semibold text-[#1C1917]">
-              Structured Features (Tabular JSON)
+              {t("Structured Features (Tabular JSON)", "البيانات المنظمة (JSON)")}
             </label>
             <textarea
               rows={3}
@@ -179,15 +164,15 @@ export default function DecisionExplorerPage() {
           {task === "choice" && (
             <div className="luxury-card p-4 rounded-xl space-y-3">
               <label className="text-xs font-semibold text-[#1C1917] flex items-center justify-between">
-                <span>Candidate Actions</span>
-                <span className="text-[10px] font-mono text-[#78716C]">{candidates.length} options</span>
+                <span>{t("Candidate Actions", "الإجراءات المتاحة")}</span>
+                <span className="text-[10px] font-mono text-[#78716C]">{candidates.length}{" "}{t("options", "خيارات")}</span>
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={newCand}
                   onChange={(e) => setNewCand(e.target.value)}
-                  placeholder="e.g. act_reboot_worker"
+                  placeholder={t("e.g. act_reboot_worker", "مثال: act_reboot_worker")}
                   className="flex-1 text-xs px-3 py-1.5 rounded-lg luxury-input font-mono"
                 />
                 <button
@@ -200,7 +185,7 @@ export default function DecisionExplorerPage() {
                   }}
                   className="px-3 py-1.5 rounded-lg border border-[#E8E5DC] bg-[#FAF9F5] hover:bg-[#F7F5EE] text-[#1C1917] text-xs font-medium cursor-pointer"
                 >
-                  Add
+                  {t("Add", "إضافة")}
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -226,16 +211,16 @@ export default function DecisionExplorerPage() {
             <label className="text-xs font-semibold text-[#9F1239] flex items-center justify-between">
               <span className="flex items-center gap-1">
                 <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Prohibited Constraints
+                {t("Prohibited Constraints", "الإجراءات المحظورة")}
               </span>
-              <span className="text-[10px] font-mono text-[#9F1239]">{prohibited.length} barred</span>
+              <span className="text-[10px] font-mono text-[#9F1239]">{prohibited.length}{" "}{t("barred", "محظورة")}</span>
             </label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={newProh}
                 onChange={(e) => setNewProh(e.target.value)}
-                placeholder="e.g. act_delete_database"
+                placeholder={t("e.g. act_delete_database", "مثال: act_delete_database")}
                 className="flex-1 text-xs px-3 py-1.5 rounded-lg luxury-input font-mono"
               />
               <button
@@ -248,7 +233,7 @@ export default function DecisionExplorerPage() {
                 }}
                 className="px-3 py-1.5 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] hover:bg-[#FFE4E6] text-[#9F1239] text-xs font-medium cursor-pointer"
               >
-                Add
+                {t("Add", "إضافة")}
               </button>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -277,12 +262,12 @@ export default function DecisionExplorerPage() {
             {loading ? (
               <>
                 <Scale className="w-4 h-4 animate-spin" strokeWidth={1.75} />
-                Running Decision...
+                {t("Running Decision...", "جارٍ اتخاذ القرار...")}
               </>
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" strokeWidth={1.75} />
-                Submit Decision Request ({task.toUpperCase()})
+                {t("Submit Decision Request (", "إرسال طلب القرار (")}{task.toUpperCase()})
               </>
             )}
           </button>
@@ -299,7 +284,7 @@ export default function DecisionExplorerPage() {
         <div className="lg:col-span-7 space-y-4">
           <div className="flex items-center justify-between border-b border-[#E8E5DC] pb-2">
             <span className="text-xs font-semibold text-[#1C1917]">
-              Inference Decision Output
+              {t("Inference Decision Output", "نتيجة القرار")}
             </span>
             <div className="flex items-center gap-3">
               <button
@@ -307,7 +292,7 @@ export default function DecisionExplorerPage() {
                 className="flex items-center gap-1 text-xs text-[#78716C] hover:text-[#1C1917] font-mono cursor-pointer"
               >
                 <Code2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                <span>{showCode ? "Hide cURL" : "View cURL"}</span>
+                <span>{showCode ? t("Hide cURL", "إخفاء cURL") : t("View cURL", "عرض cURL")}</span>
               </button>
 
               {result && (
@@ -316,7 +301,7 @@ export default function DecisionExplorerPage() {
                   className="flex items-center gap-1 text-xs text-[#78716C] hover:text-[#1C1917] cursor-pointer"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-[#166534]" strokeWidth={1.75} /> : <Copy className="w-3.5 h-3.5 text-[#78716C]" strokeWidth={1.75} />}
-                  <span>{copied ? "Copied" : "Copy JSON"}</span>
+                  <span>{copied ? t("Copied", "تم النسخ") : t("Copy JSON", "نسخ JSON")}</span>
                 </button>
               )}
             </div>
@@ -326,7 +311,7 @@ export default function DecisionExplorerPage() {
           {showCode && (
             <div className="p-3.5 rounded-xl bg-white border border-[#E8E5DC] font-mono text-[11px] text-[#1C1917] overflow-x-auto relative space-y-2 shadow-xs">
               <div className="flex justify-between items-center text-[#78716C] text-[10px]">
-                <span className="font-semibold">cURL Terminal Command</span>
+                <span className="font-semibold">{t("cURL Terminal Command", "أمر cURL")}</span>
                 <button
                   onClick={() => {
                     navigator.clipboard.writeText(curlSnippet);
@@ -335,19 +320,19 @@ export default function DecisionExplorerPage() {
                   }}
                   className="hover:text-[#1C1917] cursor-pointer"
                 >
-                  {copied ? "Copied!" : "Copy"}
+                  {copied ? t("Copied!", "تم النسخ") : t("Copy", "نسخ")}
                 </button>
               </div>
-              <pre className="text-[#1C1917]">{curlSnippet}</pre>
+              <pre dir="ltr" className="text-[#1C1917]">{curlSnippet}</pre>
             </div>
           )}
 
           {!result ? (
             <div className="p-16 border border-dashed border-[#E8E5DC] rounded-xl text-center space-y-2 text-[#78716C] bg-white">
               <GitBranch className="w-8 h-8 mx-auto text-[#A8A29E]" strokeWidth={1.75} />
-              <p className="text-sm font-semibold text-[#1C1917]">Awaiting Decision Query</p>
+              <p className="text-sm font-semibold text-[#1C1917]">{t("Awaiting Decision Query", "في انتظار الاستفسار")}</p>
               <p className="text-xs text-[#78716C] max-w-sm mx-auto leading-relaxed">
-                Submit an inquiry to see the rules core&apos;s decision, risk and reasoning.
+                {t("Submit an inquiry to see the rules core's decision, risk and reasoning.", "أرسل استفساراً للاطلاع على قرار نواة القواعد والمخاطر والأسباب.")}
               </p>
             </div>
           ) : (
@@ -355,7 +340,7 @@ export default function DecisionExplorerPage() {
               {/* Decision Cards */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="luxury-card p-4 rounded-xl">
-                  <div className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">Primary Decision</div>
+                  <div className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">{t("Primary Decision", "القرار الرئيسي")}</div>
                   <div className="text-base font-bold text-[#1C1917] truncate mt-1 font-mono">
                     {typeof result.decision === "object"
                       ? JSON.stringify(result.decision)
@@ -364,23 +349,23 @@ export default function DecisionExplorerPage() {
                 </div>
 
                 <div className="luxury-card p-4 rounded-xl">
-                  <div className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">Confidence</div>
+                  <div className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">{t("Confidence", "درجة الثقة")}</div>
                   <div className="text-base font-bold text-[#166534] mt-1 font-mono">
                     {(result.confidence * 100).toFixed(1)}%
                   </div>
                 </div>
 
                 <div className="luxury-card p-4 rounded-xl">
-                  <div className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">Assessed Risk</div>
+                  <div className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">{t("Assessed Risk", "المخاطر المقدّرة")}</div>
                   <div className={`text-base font-bold mt-1 font-mono ${result.risk > 0.6 ? "text-[#9F1239]" : "text-[#166534]"}`}>
                     {(result.risk * 100).toFixed(1)}%
                   </div>
                 </div>
 
                 <div className="luxury-card p-4 rounded-xl">
-                  <div className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">Safety Gate</div>
+                  <div className="text-[10px] font-mono text-[#78716C] uppercase font-semibold">{t("Safety Gate", "ضابط السلامة")}</div>
                   <div className={`text-base font-bold mt-1 font-mono ${result.abstain ? "text-[#92400E]" : "text-[#166534]"}`}>
-                    {result.abstain ? "ABSTAINED" : "AUTHORIZED"}
+                    {result.abstain ? t("ABSTAINED", "امتنع عن القرار") : t("AUTHORIZED", "مسموح")}
                   </div>
                 </div>
               </div>
@@ -390,9 +375,9 @@ export default function DecisionExplorerPage() {
                 <div className="luxury-card p-5 rounded-xl space-y-3">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-semibold text-[#1C1917]">
-                      Candidate Ranking Probabilities
+                      {t("Candidate Ranking Probabilities", "احتمالات ترتيب الخيارات")}
                     </h4>
-                    <span className="text-[10px] font-mono text-[#78716C]">Softmax Normalized</span>
+                    <span className="text-[10px] font-mono text-[#78716C]">{t("Softmax Normalized", "احتمالات معيارية (Softmax)")}</span>
                   </div>
                   <div className="space-y-3 pt-1">
                     {Object.entries(result.candidate_scores).map(([cand, score]) => {
@@ -402,7 +387,7 @@ export default function DecisionExplorerPage() {
                         <div key={cand} className="space-y-1.5">
                           <div className="flex justify-between text-xs font-mono">
                             <span className={isSelected ? "text-[#166534] font-bold flex items-center gap-1.5" : "text-[#44403C]"}>
-                              {cand} {isSelected && <span className="text-[10px] px-2 py-0.5 rounded-full luxury-pill-green font-semibold">SELECTED</span>}
+                              {cand} {isSelected && <span className="text-[10px] px-2 py-0.5 rounded-full luxury-pill-green font-semibold">{t("SELECTED", "المختار")}</span>}
                             </span>
                             <span className="text-[#78716C] font-mono font-semibold">
                               {(scoreVal * 100).toFixed(1)}%
@@ -427,17 +412,17 @@ export default function DecisionExplorerPage() {
               {result.predicted_outcome && (
                 <div className="luxury-card p-5 rounded-xl space-y-3">
                   <h4 className="text-xs font-semibold text-[#1C1917]">
-                    Predictive Network Estimations
+                    {t("Predictive Network Estimations", "التقديرات المتوقعة")}
                   </h4>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div className="p-3 bg-[#FAF9F5] rounded-lg border border-[#E8E5DC]">
-                      <span className="text-[#78716C] font-mono text-[10px]">Success Probability</span>
+                      <span className="text-[#78716C] font-mono text-[10px]">{t("Success Probability", "احتمال النجاح")}</span>
                       <div className="text-base font-bold text-[#166534] mt-1 font-mono">
                         {(result.predicted_outcome.binary_outcome_probability * 100).toFixed(1)}%
                       </div>
                     </div>
                     <div className="p-3 bg-[#FAF9F5] rounded-lg border border-[#E8E5DC]">
-                      <span className="text-[#78716C] font-mono text-[10px]">Est. Resolution Time</span>
+                      <span className="text-[#78716C] font-mono text-[10px]">{t("Est. Resolution Time", "الوقت المتوقع للمعالجة")}</span>
                       <div className="text-base font-bold text-[#1C1917] mt-1 font-mono">
                         {result.predicted_outcome.predicted_resolution_time.toFixed(1)}s
                       </div>

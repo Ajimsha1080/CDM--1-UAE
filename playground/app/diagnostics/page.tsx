@@ -1,16 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useEffectEvent } from "react";
 import {
   cdmApi,
   DiagnosticsResponse,
   ReadinessResponse,
 } from "../../lib/cdm-api";
 import {
-  Activity,
   Cpu,
   Database,
-  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
@@ -18,13 +16,13 @@ import {
   HelpCircle,
   Copy,
   Check,
-  Sparkles,
 } from "lucide-react";
+import { useLanguage } from "../../components/LanguageContext";
 
 export default function DiagnosticsPage() {
+  const { t } = useLanguage();
   const [diag, setDiag] = useState<DiagnosticsResponse | null>(null);
   const [ready, setReady] = useState<ReadinessResponse | null>(null);
-  const [version, setVersion] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
@@ -32,24 +30,23 @@ export default function DiagnosticsPage() {
   const fetchDiagnostics = async () => {
     setLoading(true);
     try {
-      const [d, r, v] = await Promise.all([
+      const [d, r] = await Promise.all([
         cdmApi.getDiagnostics().catch(() => null),
         cdmApi.getReadiness().catch(() => null),
-        cdmApi.getVersion().catch(() => null),
       ]);
       setDiag(d);
       setReady(r);
-      setVersion(v);
       setError(null);
-    } catch (err: any) {
-      setError(err.message || "Failed to fetch diagnostics");
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : "") || t("Failed to fetch diagnostics", "تعذّر تحميل بيانات التشخيص."));
     } finally {
       setLoading(false);
     }
   };
 
+  const loadFirst = useEffectEvent(() => fetchDiagnostics());
   useEffect(() => {
-    fetchDiagnostics();
+    Promise.resolve().then(() => loadFirst());
   }, []);
 
   const handleCopy = (text: string, id: string) => {
@@ -66,14 +63,14 @@ export default function DiagnosticsPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-[#1C1917] tracking-tight">
-              Diagnostics & Node Telemetry
+              {t("Diagnostics & Node Telemetry", "التشخيص وحالة النظام")}
             </h1>
             <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full luxury-pill-neutral">
               GET /v1/diagnostics
             </span>
           </div>
           <p className="text-xs text-[#78716C] mt-1.5 leading-relaxed">
-            Runtime inspection, decision core status, and SQLite persistence enclaves.
+            {t("Runtime inspection, decision core status, and SQLite persistence enclaves.", "فحص بيئة التشغيل وحالة نواة القرار ومخازن البيانات.")}
           </p>
         </div>
 
@@ -82,7 +79,7 @@ export default function DiagnosticsPage() {
           className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#E8E5DC] bg-white hover:bg-[#F7F5EE] text-[#44403C] text-xs font-mono font-medium transition cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
-          <span>Refresh Probes</span>
+          <span>{t("Refresh Probes", "تحديث الفحص")}</span>
         </button>
       </div>
 
@@ -100,37 +97,37 @@ export default function DiagnosticsPage() {
           <div className="flex items-center justify-between border-b border-[#E8E5DC] pb-3">
             <h3 className="text-xs font-mono uppercase text-[#1C1917] font-bold flex items-center gap-2">
               <Terminal className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-              Runtime & Compute Environment
+              {t("Runtime & Compute Environment", "بيئة التشغيل والمعالجة")}
             </h3>
             <span className="text-[10px] font-mono luxury-pill-green px-2 py-0.5 rounded-full flex items-center gap-1.5 font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#166534] animate-pulse" />
-              ONLINE
+              {t("ONLINE", "متصل")}
             </span>
           </div>
 
           <div className="space-y-2.5 text-xs font-mono">
             <div className="flex justify-between py-1.5 border-b border-[#F5F3ED]">
-              <span className="text-[#78716C]">Python Version:</span>
+              <span className="text-[#78716C]">{t("Python Version:", "إصدار Python:")}</span>
               <span className="text-[#1C1917] font-semibold">{diag?.runtime.python_version || "3.14.0"}</span>
             </div>
             <div className="flex justify-between py-1.5 border-b border-[#F5F3ED]">
-              <span className="text-[#78716C]">Operating System:</span>
-              <span className="text-[#1C1917]">{diag?.runtime.platform || "Windows x64"}</span>
+              <span className="text-[#78716C]">{t("Operating System:", "نظام التشغيل:")}</span>
+              <span className="text-[#1C1917]">{diag?.runtime.platform || t("unknown", "غير معروف")}</span>
             </div>
             <div className="flex justify-between py-1.5 border-b border-[#F5F3ED]">
-              <span className="text-[#78716C]">PyTorch Engine:</span>
-              <span className="text-[#1C1917]">{diag?.runtime.torch_version || "2.12.1+cpu"}</span>
+              <span className="text-[#78716C]">{t("PyTorch Engine:", "محرك PyTorch:")}</span>
+              <span className="text-[#1C1917]">{diag?.runtime.torch_version || t("unknown", "غير معروف")}</span>
             </div>
             <div className="flex justify-between py-1.5 border-b border-[#F5F3ED]">
-              <span className="text-[#78716C]">Compute Device:</span>
+              <span className="text-[#78716C]">{t("Compute Device:", "جهاز المعالجة:")}</span>
               <span className="text-[#1C1917] font-bold px-2 py-0.5 rounded bg-[#FAF9F5] border border-[#E8E5DC]">
                 {diag?.runtime.device ? diag.runtime.device.toUpperCase() : "CPU"}
               </span>
             </div>
             <div className="flex justify-between py-1.5">
-              <span className="text-[#78716C]">CUDA Hardware Accelerator:</span>
+              <span className="text-[#78716C]">{t("CUDA Hardware Accelerator:", "مسرّع CUDA:")}</span>
               <span className={diag?.runtime.cuda_available ? "text-[#166534] font-bold" : "text-[#92400E] font-medium"}>
-                {diag?.runtime.cuda_available ? "Enabled" : "CPU Instruction Mode"}
+                {diag?.runtime.cuda_available ? t("Enabled", "مفعّل") : t("CPU Instruction Mode", "وضع المعالج المركزي")}
               </span>
             </div>
           </div>
@@ -141,20 +138,20 @@ export default function DiagnosticsPage() {
           <div className="flex items-center justify-between border-b border-[#E8E5DC] pb-3">
             <h3 className="text-xs font-mono uppercase text-[#1C1917] font-bold flex items-center gap-2">
               <Cpu className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-              Decision Core
+              {t("Decision Core", "نواة القرار")}
             </h3>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold luxury-pill-green">RULES</span>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold luxury-pill-green">{t("RULES", "القواعد")}</span>
           </div>
 
           <div className="space-y-2.5 text-xs font-mono">
             <div className="flex justify-between py-1.5 border-b border-[#F5F3ED]">
-              <span className="text-[#78716C]">Core:</span>
-              <span className="text-[#1C1917] font-bold">{ready?.decision_core || "unknown"}</span>
+              <span className="text-[#78716C]">{t("Core:", "النواة:")}</span>
+              <span className="text-[#1C1917] font-bold">{ready?.decision_core || t("unknown", "غير معروف")}</span>
             </div>
             <div className="flex flex-col py-1.5">
-              <span className="text-[#78716C]">Neural networks:</span>
+              <span className="text-[#78716C]">{t("Neural networks:", "الشبكات العصبية:")}</span>
               <span className="text-[10px] text-[#44403C] mt-1 bg-[#FAF9F5] p-2 rounded-lg border border-[#E8E5DC] font-mono">
-                {diag?.model.general_network || "Learned per workflow, shadow only"}
+                {diag?.model.general_network || t("Learned per workflow, shadow only", "تتعلم لكل مسار عمل، وللمراقبة فقط")}
               </span>
             </div>
           </div>
@@ -165,35 +162,35 @@ export default function DiagnosticsPage() {
           <div className="flex items-center justify-between border-b border-[#E8E5DC] pb-3">
             <h3 className="text-xs font-mono uppercase text-[#1C1917] font-bold flex items-center gap-2">
               <Database className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-              Persistence Enclaves (SQLite WAL)
+              {t("Persistence Enclaves (SQLite WAL)", "مخازن البيانات (SQLite WAL)")}
             </h3>
-            <span className="text-[10px] font-mono luxury-pill-green px-2 py-0.5 rounded-full font-semibold">WAL MODE ACTIVE</span>
+            <span className="text-[10px] font-mono luxury-pill-green px-2 py-0.5 rounded-full font-semibold">{t("WAL MODE ACTIVE", "وضع WAL مفعّل")}</span>
           </div>
 
           <div className="space-y-2 text-xs font-mono">
             <div className="flex justify-between items-center py-1.5 border-b border-[#F5F3ED]">
-              <span className="text-[#78716C]">API Key Enclave:</span>
+              <span className="text-[#78716C]">{t("API Key Enclave:", "مخزن المفاتيح:")}</span>
               <span className="text-[#166534] flex items-center gap-1.5 font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                 api_keys.sqlite
               </span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-[#F5F3ED]">
-              <span className="text-[#78716C]">Usage Metering:</span>
+              <span className="text-[#78716C]">{t("Usage Metering:", "قياس الاستخدام:")}</span>
               <span className="text-[#166534] flex items-center gap-1.5 font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                 api_usage_meter.sqlite
               </span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-[#F5F3ED]">
-              <span className="text-[#78716C]">Cognitive Memory:</span>
+              <span className="text-[#78716C]">{t("Cognitive Memory:", "الذاكرة:")}</span>
               <span className="text-[#166534] flex items-center gap-1.5 font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                 cognitive_memory.db
               </span>
             </div>
             <div className="flex justify-between items-center py-1.5">
-              <span className="text-[#78716C]">Agent Runs Enclave:</span>
+              <span className="text-[#78716C]">{t("Agent Runs Enclave:", "مخزن عمليات الوكيل:")}</span>
               <span className="text-[#166534] flex items-center gap-1.5 font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                 agent_runs.sqlite
@@ -207,15 +204,15 @@ export default function DiagnosticsPage() {
           <div className="flex items-center justify-between border-b border-[#E8E5DC] pb-3">
             <h3 className="text-xs font-mono uppercase text-[#1C1917] font-bold flex items-center gap-2">
               <HelpCircle className="w-4 h-4 text-[#1C1917]" strokeWidth={1.75} />
-              CLI Quick Commands
+              {t("CLI Quick Commands", "أوامر سريعة")}
             </h3>
-            <span className="text-[10px] font-mono luxury-pill-neutral px-2 py-0.5 rounded-full font-semibold">DEVELOPER SUITE</span>
+            <span className="text-[10px] font-mono luxury-pill-neutral px-2 py-0.5 rounded-full font-semibold">{t("DEVELOPER SUITE", "أدوات المطورين")}</span>
           </div>
 
           <div className="text-xs text-[#44403C] space-y-2.5 leading-relaxed font-sans">
             <div className="p-3 bg-[#FAF9F5] rounded-xl border border-[#E8E5DC] flex items-center justify-between">
               <div>
-                <span className="font-semibold text-[#1C1917] text-xs block">Unified Startup Script</span>
+                <span className="font-semibold text-[#1C1917] text-xs block">{t("Unified Startup Script", "أمر التشغيل الموحد")}</span>
                 <span className="font-mono text-[11px] text-[#78716C]">
                   python scripts/start_playground.py
                 </span>
@@ -230,22 +227,7 @@ export default function DiagnosticsPage() {
 
             <div className="p-3 bg-[#FAF9F5] rounded-xl border border-[#E8E5DC] flex items-center justify-between">
               <div>
-                <span className="font-semibold text-[#1C1917] text-xs block">Verify Weights SHA-256</span>
-                <span className="font-mono text-[11px] text-[#78716C]">
-                  python scripts/recover_weights.py
-                </span>
-              </div>
-              <button
-                onClick={() => handleCopy("python scripts/recover_weights.py", "weights")}
-                className="p-1.5 rounded-lg border border-[#E8E5DC] bg-white hover:bg-[#F7F5EE] text-[#44403C] transition cursor-pointer"
-              >
-                {copiedCmd === "weights" ? <Check className="w-3.5 h-3.5 text-[#166534]" strokeWidth={1.75} /> : <Copy className="w-3.5 h-3.5 text-[#78716C]" strokeWidth={1.75} />}
-              </button>
-            </div>
-
-            <div className="p-3 bg-[#FAF9F5] rounded-xl border border-[#E8E5DC] flex items-center justify-between">
-              <div>
-                <span className="font-semibold text-[#1C1917] text-xs block">Full Test Suite</span>
+                <span className="font-semibold text-[#1C1917] text-xs block">{t("Full Test Suite", "الاختبارات")}</span>
                 <span className="font-mono text-[11px] text-[#78716C]">
                   pytest tests/test_cognitive_engine.py
                 </span>
