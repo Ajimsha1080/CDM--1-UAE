@@ -11,7 +11,7 @@
 - **OS Platform**: Windows-11-10.0.26300-SP0
 - **Python Version**: Python 3.14.0
 - **Settings**: default (no text encoder, no dialect reader, no LLM key: the offline mock LLM).
-- **Docker verification**: not run on this host (tests marked `requires_docker` were deselected).
+- **Docker verification**: run separately on 2026-12-21 10:41 +0530 at `78dacc8`, Docker Engine 29.1.3 (section 3).
 - **Not verified here**: the test suite with `CDM_TEXT_ENCODER` and `CDM_NETWORK_DIALECT_READING=1` on. The run was
   stopped because the host ran low on memory (7.4 GB) before it reported a result.
 
@@ -106,4 +106,20 @@ CDM-1 END-TO-END VERIFICATION SMOKE TEST
 ======================================================================
 RESULT: PASS — All end-to-end smoke tests and HMAC verifications succeeded.
 ======================================================================
+```
+
+---
+
+## 3. Docker Sandbox Tests
+
+### Commands Executed
+```bash
+pytest -rs --strict-markers -m requires_docker --junitxml=test-results-docker.xml
+python scripts/check_no_skips.py test-results-docker.xml
+```
+
+### Verbatim Output (summary lines)
+```text
+7 passed, 1100 deselected, 1 warning in 37.59s
+[+] TEST GATE PASSED: 0 skipped, 0 failed, 0 errors out of 7 executed tests in test-results-docker.xml.
 ```
