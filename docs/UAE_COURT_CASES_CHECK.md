@@ -4,7 +4,7 @@
 > appeals the UAE Federal Supreme Court decided, published by the Ministry of Justice with the parties' names removed.
 > They are court appeals in formal Arabic, not customer requests, and hold no Emirati.
 
-- Date: 2026-12-19 14:00 +0530; commit `cabeaa3` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 1431 s. No LLM is used.
+- Date: 2026-12-21 12:17 +0530; commit `ca32e52` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 781 s. No LLM is used.
 - Source: [court publications](https://www.moj.gov.ae/ar/about-moj/union-supreme-court/e-services/court-technical-office-publications.aspx), civil volumes 2020 (SHA-256 `e634c108fa43...`), 2021 (SHA-256 `9426992e7dd4...`), 2022 (SHA-256 `2a71cff8c353...`), 2023 (SHA-256 `dd196b2ddeca...`).
 - Cases: 247 (2020: 81, 2021: 48, 2022: 56, 2023: 62). Left out: 37 with no department or no judgment text; 2 with facts not separable from the court's reasoning. The decision is read from the judgment's last lines; 29 cases where it is not clear are used for the department only.
 - The network sees the facts and the appellant's argument only, without the words that name the department.

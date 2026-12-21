@@ -4,7 +4,7 @@
 > translated from English into Arabic, and the labels are question types, not decisions a team made: this measures
 > reading, not how CDM would do for a real team. **There is no Emirati in this data**; Saudi is the nearest dialect.
 
-- Date: 2026-12-19 07:56 +0530; commit `cabeaa3` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 725 s.
+- Date: 2026-12-21 12:04 +0530; commit `ca32e52` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 533 s.
 - Data: [ArBanking77](https://github.com/SinaLab/ArBanking77) (Jarrar et al., 2023, CC BY-SA 4.0), version `2e3a5639`, corpus SHA-256 `38863ae4093840f2...`.
 - Text encoder: text-encoder:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42.
 - 5 random draws of 8 of the 77 question types; in each, 20 training messages per type (160 cases) and up to 20 test messages per type in each variety. Choosing at random is right 12.5% of the time.
