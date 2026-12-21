@@ -120,3 +120,19 @@ def test_another_tenants_services_and_facts_stay_out_of_reach(hotel):
     assert client.get(FACTS + "/text", headers=other, params=meter).status_code == 404
     assert "90" in client.get(FACTS + "/text", headers=agent, params=meter).json()["text"]
     assert client.post(ASK, headers=agent, json={"question": "بكم؟", "service": meter["service"]}).status_code == 400
+
+
+def test_service_names_read_as_a_person_reads_them_and_page_numbers_are_not_services():
+    """Seen in the Etihad Water and Electricity guide: a PDF reader mirrored a name's brackets, wrote another in
+    presentation forms, and headed passages with page numbers. The shown name is cleaned; the stored one is kept."""
+    from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
+
+    docs = DocumentKnowledgeRetriever(load_demo_documents=False)
+    mirrored, presentation = ") نقل عداد ( كهرباء/ ماء", "\ufe8d\ufedf\ufee4\ufeaa\ufef3\ufead \ufe8d\ufedf\ufecc\ufe8e\ufee1"
+    docs.index_document({"doc_id": "guide", "title": "دليل", "chunks": [
+        f"{mirrored}\nرسوم الخدمة 100 درهم", f"{presentation}\nكلمة المدير", "2 1\nصفحة من الدليل"]}, tenant_id="t")
+    names = dict((name, docs.plain_name(name)) for _, name in docs.service_names("t"))
+    assert names[mirrored] == "نقل عداد (كهرباء/ ماء)"
+    assert names[presentation] == "المدير العام"
+    assert "2 1" not in names
+    assert docs.plain_name("اسم الخدمة تجديد البطاقة الصحية") == "تجديد البطاقة الصحية"

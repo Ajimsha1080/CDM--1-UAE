@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Any, Tuple
 import math
 import time
 import re
+import unicodedata
 from pydantic import BaseModel, Field
 
 from cdm.language import WORD, dialect_words, emirati_to_formal, fold_text, has_arabic
@@ -34,6 +35,9 @@ class DocumentPassage(BaseModel):
 MAX_SERVICES = 1200  # names shown to the LLM at once, see service_names
 # A form's label around the service's name, in the guides' own words
 _FORM_LABEL = re.compile(r"اسم الخدمة|الخدمة الفرعية|الخدمة الرئيسية:?|Service Name")
+_LETTER = re.compile(r"[^\W\d_]")
+# A name a PDF reader gave with its brackets mirrored and moved: ') نقل عداد ( كهرباء/ ماء'
+_MIRRORED_BRACKETS = re.compile(r"^\)\s*([^()]+?)\s*\(\s*([^()]+?)\s*$")
 MAX_SISTERS = 8  # services under one main service, see sister_services
 MIN_TRANSFORMER_SIMILARITY = 0.88
 # Pairs with nothing in common. How similar an encoder calls them is its own zero: about 0.85 for ModernBERT, far
@@ -454,15 +458,20 @@ class DocumentKnowledgeRetriever:
         by_doc: Dict[str, Dict[str, None]] = {}
         for p in self.passages:
             name, newline, _ = p.content.partition("\n")
-            if p.tenant_id == tenant_id and newline and len(name) <= 160 and len(_passage_terms(_FORM_LABEL.sub(" ", name))) > 1:
+            if (p.tenant_id == tenant_id and newline and len(name) <= 160 and len(_passage_terms(_FORM_LABEL.sub(" ", name))) > 1
+                    and _LETTER.search(name)):  # page numbers ('2 1') head some passages of real guides
                 by_doc.setdefault(p.doc_id, {}).setdefault(name)
         share = MAX_SERVICES // max(1, len(by_doc))
         return [(doc_id, name) for doc_id, names in by_doc.items() for name in list(names)[:share]]
 
     @staticmethod
     def plain_name(name: str) -> str:
-        """A service's name without the form's label around it."""
-        return " ".join(_FORM_LABEL.sub(" ", name).split())
+        """A service's name as a person reads it: without the form's label around it, Arabic presentation forms made
+        plain letters, and brackets a PDF reader mirrored put back (') نقل عداد ( كهرباء/ ماء' is 'نقل عداد (كهرباء/ ماء)').
+        Only shown: a service is still known by the name as the document has it."""
+        plain = " ".join(_FORM_LABEL.sub(" ", unicodedata.normalize("NFKC", name)).split())
+        mirrored = _MIRRORED_BRACKETS.match(plain)
+        return f"{mirrored.group(1)} ({mirrored.group(2)})" if mirrored else plain
 
     def service_passages(self, question: str, doc_id: str, service: str, tenant_id: str, top: int = 2) -> List[DocumentPassage]:
         """The pieces of one named service, those that state the kind of fact the question asks for first. A document
