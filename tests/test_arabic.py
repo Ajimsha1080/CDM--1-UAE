@@ -446,6 +446,14 @@ def test_common_emirati_words_from_real_speech_are_dialect():
     assert dialect_words("انزين وين اللي طلبته؟ بس أبا أعرف منو بيرد علي") == {"انزين", "وين", "اللي", "بس", "ابا", "منو"}
 
 
+def test_emirati_words_from_real_tv_speech_are_dialect_and_put_in_formal_arabic():
+    # Frequent in real Emirati TV transcripts (eabayed/EmiratiDialictShowsAudioTranscription), in no government guide
+    from cdm.language import emirati_to_formal
+
+    assert dialect_words("احنا دايما هني، شويه ماي بيكون") == {"احنا", "دايما", "هني", "شويه", "ماي", "بيكون"}
+    assert emirati_to_formal("احنا هني وبتكون شويه ماي") == "نحن هنا وبتكون قليلا ماء"
+
+
 # "غير اللون مطابق" (the colour does not match) reports a problem; it does not deny one. Found in a real review.
 @pytest.mark.parametrize("text, expected", [
     ("جودته سيئة وغير اللون مطابق للصورة، أبا استرداد", RefundAction.REFUND),

@@ -4,7 +4,7 @@
 > the questions were written for this check**, and the Emirati wording is not yet checked by a native speaker. It
 > measures finding the passage that holds the answer, not the wording of an answer and not decisions on cases.
 
-- Date: 2026-12-21 02:11 +0530; commit `8a5764a`; Windows-11-10.0.26300-SP0; Python 3.14.0. No LLM is used.
+- Date: 2026-12-21 13:24 +0530; commit `24697a5` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. No LLM is used.
 - Text encoder for the search by meaning: paraphrase-multilingual-MiniLM-L12-v2.
 
 | Document | characters | passages | SHA-256 |
@@ -32,14 +32,14 @@ The search was improved on every group but the last, so their scores flatter it.
 | words (the default) | municipality and endowments guides | 13 of 20 | 18 of 20 | 10 of 20 | 16 of 20 | 6 of 8 |
 | words (the default) | Fujairah guide | 11 of 13 | 12 of 13 | 11 of 13 | 12 of 13 | 4 of 8 |
 | words (the default) | everyday wording, four guides | 21 of 22 | 22 of 22 | 15 of 22 | 19 of 22 | 6 of 12 |
-| words (the default) | **new questions** | 20 of 20 | 20 of 20 | 12 of 20 | 13 of 20 | 5 of 8 |
+| words (the default) | **new questions** | 20 of 20 | 20 of 20 | 11 of 20 | 13 of 20 | 5 of 8 |
 | words and meaning (CDM_SEMANTIC_DOC_SEARCH) | first three sources | 17 of 20 | 19 of 20 | 14 of 20 | 19 of 20 | 2 of 8 |
 | words and meaning (CDM_SEMANTIC_DOC_SEARCH) | water and electricity guide | 9 of 12 | 10 of 12 | 8 of 12 | 9 of 12 |  |
 | words and meaning (CDM_SEMANTIC_DOC_SEARCH) | tax guide | 9 of 12 | 11 of 12 | 6 of 12 | 9 of 12 |  |
 | words and meaning (CDM_SEMANTIC_DOC_SEARCH) | municipality and endowments guides | 13 of 20 | 19 of 20 | 10 of 20 | 16 of 20 | 6 of 8 |
 | words and meaning (CDM_SEMANTIC_DOC_SEARCH) | Fujairah guide | 11 of 13 | 12 of 13 | 11 of 13 | 12 of 13 | 4 of 8 |
 | words and meaning (CDM_SEMANTIC_DOC_SEARCH) | everyday wording, four guides | 21 of 22 | 22 of 22 | 15 of 22 | 19 of 22 | 6 of 12 |
-| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | **new questions** | 20 of 20 | 20 of 20 | 11 of 20 | 13 of 20 | 5 of 8 |
+| words and meaning (CDM_SEMANTIC_DOC_SEARCH) | **new questions** | 20 of 20 | 20 of 20 | 10 of 20 | 13 of 20 | 5 of 8 |
 
 ## Every question
 
@@ -165,7 +165,7 @@ The rank of the first right passage, formal / Emirati; ✗: not in the first thr
 | كم رسوم الفحص الفني للعداد؟<br>أحس العداد يقرا غلط وأبا تفحصونه، بكم؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
 | كم رسوم القطع الدائم للكهرباء؟<br>أبا أقطع الكهربا نهائي عن البيت، بكم؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
 | كم يستغرق طلب تقسيط المبالغ المستحقة؟<br>فاتورتي وايد وأبا أقسطها، كم ياخذ الطلب؟ | holdout_guide | 1 / ✗ | 1 / ✗ |
-| كم رسوم شهادة خلو الأرض من خدمات الكهرباء والماء؟<br>أبا شهادة إن أرضي ما فيها خدمات كهربا وماي، بكم؟ | holdout_guide | 1 / 1 | 1 / 1 |
+| كم رسوم شهادة خلو الأرض من خدمات الكهرباء والماء؟<br>أبا شهادة إن أرضي ما فيها خدمات كهربا وماي، بكم؟ | holdout_guide | 1 / 2 | 1 / 2 |
 
 Questions the documents do not answer:
 
