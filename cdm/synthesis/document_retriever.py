@@ -38,6 +38,8 @@ _FORM_LABEL = re.compile(r"اسم الخدمة|الخدمة الفرعية|ال�
 _LETTER = re.compile(r"[^\W\d_]")
 # A name a PDF reader gave with its brackets mirrored and moved: ') نقل عداد ( كهرباء/ ماء'
 _MIRRORED_BRACKETS = re.compile(r"^\)\s*([^()]+?)\s*\(\s*([^()]+?)\s*$")
+# A form's next label, which a PDF reader ran into the name's line: '…بصفة دائمة وصف الخدمة'
+_TRAILING_LABEL = re.compile(r"[\s.]*(?:وصف الخدمة|قنوات تقديم الخدمة|تصنيف الخدمة|مراكز الخدمة|مخرج الخدمة)\s*$")
 MAX_SISTERS = 8  # services under one main service, see sister_services
 MIN_TRANSFORMER_SIMILARITY = 0.88
 # Pairs with nothing in common. How similar an encoder calls them is its own zero: about 0.85 for ModernBERT, far
@@ -458,18 +460,20 @@ class DocumentKnowledgeRetriever:
         by_doc: Dict[str, Dict[str, None]] = {}
         for p in self.passages:
             name, newline, _ = p.content.partition("\n")
-            if (p.tenant_id == tenant_id and newline and len(name) <= 160 and len(_passage_terms(_FORM_LABEL.sub(" ", name))) > 1
-                    and _LETTER.search(name)):  # page numbers ('2 1') head some passages of real guides
+            if (p.tenant_id == tenant_id and newline and len(name) <= 160 and len(_passage_terms(self.plain_name(name))) > 1
+                    and _LETTER.search(name)):  # page numbers ('2 1') and bare labels head some passages of real guides
                 by_doc.setdefault(p.doc_id, {}).setdefault(name)
         share = MAX_SERVICES // max(1, len(by_doc))
         return [(doc_id, name) for doc_id, names in by_doc.items() for name in list(names)[:share]]
 
     @staticmethod
     def plain_name(name: str) -> str:
-        """A service's name as a person reads it: without the form's label around it, Arabic presentation forms made
+        """A service's name as a person reads it: without the form's labels around it, Arabic presentation forms made
         plain letters, and brackets a PDF reader mirrored put back (') نقل عداد ( كهرباء/ ماء' is 'نقل عداد (كهرباء/ ماء)').
         Only shown: a service is still known by the name as the document has it."""
         plain = " ".join(_FORM_LABEL.sub(" ", unicodedata.normalize("NFKC", name)).split())
+        while _TRAILING_LABEL.search(plain):
+            plain = _TRAILING_LABEL.sub("", plain)
         mirrored = _MIRRORED_BRACKETS.match(plain)
         return f"{mirrored.group(1)} ({mirrored.group(2)})" if mirrored else plain
 

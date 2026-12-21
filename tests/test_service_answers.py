@@ -136,3 +136,15 @@ def test_service_names_read_as_a_person_reads_them_and_page_numbers_are_not_serv
     assert names[presentation] == "المدير العام"
     assert "2 1" not in names
     assert docs.plain_name("اسم الخدمة تجديد البطاقة الصحية") == "تجديد البطاقة الصحية"
+
+
+def test_a_form_label_run_into_a_name_is_not_shown_and_a_bare_label_is_not_a_service():
+    """Seen in the same guide: the form's next label on the name's line, and a passage headed by a label alone."""
+    from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
+
+    docs = DocumentKnowledgeRetriever(load_demo_documents=False)
+    named = "توصيل الكهرباء بصفة دائمة من قبل الشركة للمنشآت الواقعة ضمن مناطق مخططة وصف الخدمة"
+    docs.index_document({"doc_id": "guide", "title": "دليل", "chunks": [
+        f"{named}\nرسوم الخدمة 100 درهم", "قنوات تقديم الخدمة\nالموقع الإلكتروني"]}, tenant_id="t")
+    names = {name: docs.plain_name(name) for _, name in docs.service_names("t")}
+    assert names == {named: "توصيل الكهرباء بصفة دائمة من قبل الشركة للمنشآت الواقعة ضمن مناطق مخططة"}
