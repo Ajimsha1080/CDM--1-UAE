@@ -1,0 +1,45 @@
+{
+  "name": "utility_service_request",
+  "title": "طلبات خدمات الكهرباء والمياه",
+  "description": "طلبات المتعاملين لدى جهة خدمات الكهرباء والمياه: أعطال العدادات والتوصيلات، والاعتراض على الفواتير، وطلبات التوصيل الجديد أو فتح الحساب أو نقله. يقترح النظام الإجراء، ويبتّ الموظف المختص في كل حالة.",
+  "questions": {
+    "safety_risk": "هل يذكر المتعامل خطراً على السلامة، مثل شرر أو رائحة احتراق أو أسلاك مكشوفة أو تسرب مياه قرب الكهرباء؟",
+    "meter_fault": "هل يبلّغ المتعامل عن عطل في العداد أو انقطاع في الخدمة أو تسريب في التوصيلة؟",
+    "bill_dispute": "هل يعترض المتعامل على قيمة فاتورة أو رسوم أو غرامة، أو على سداد لم يُسجَّل؟",
+    "new_connection": "هل يطلب المتعامل توصيلاً جديداً، أو فتح حساب، أو نقل الحساب إلى مالك أو مستأجر آخر، أو تغيير نوعه؟",
+    "documents_attached": "هل يذكر المتعامل أنه أرفق المستندات المطلوبة، مثل الهوية أو عقد الإيجار أو سند الملكية أو شهادة الإنجاز؟"
+  },
+  "records": {
+    "account_active": {"type": "boolean", "description": "الحساب قائم ومفعّل"},
+    "disputed_amount": {"type": "number", "minimum": 0, "description": "المبلغ المعترض عليه بالدرهم"},
+    "open_requests": {"type": "integer", "minimum": 0, "description": "عدد طلبات المتعامل المفتوحة حالياً"}
+  },
+  "policy": {
+    "max_bill_adjustment": {"type": "number", "minimum": 0, "default": 500},
+    "max_open_requests": {"type": "integer", "minimum": 0, "default": 3}
+  },
+  "actions": ["send_inspection", "review_bill", "process_connection"],
+  "rules": [
+    {"when": {"fact": "safety_risk", "is": "yes"}, "action": "human_review",
+     "reason": "خطر محتمل على السلامة: تُحال الحالة فوراً إلى الموظف المختص."},
+    {"when": {"record": "open_requests", "op": ">", "policy": "max_open_requests"}, "action": "human_review",
+     "reason": "لدى المتعامل {record.open_requests} طلبات مفتوحة، وهو أكثر من الحد المسموح ({policy.max_open_requests})."},
+    {"when": {"fact": "meter_fault", "is": "yes"}, "action": "send_inspection",
+     "reason": "بلاغ عن عطل في العداد أو التوصيلة: يُقترح إرسال فني للمعاينة."},
+    {"when": {"all": [{"fact": "bill_dispute", "is": "yes"}, {"record": "disputed_amount", "op": ">", "policy": "max_bill_adjustment"}]},
+     "action": "human_review",
+     "reason": "المبلغ المعترض عليه ({record.disputed_amount} درهم) يتجاوز حد التسوية ({policy.max_bill_adjustment} درهم)."},
+    {"when": {"fact": "bill_dispute", "is": "yes"}, "action": "review_bill",
+     "reason": "اعتراض على الفاتورة ضمن حد التسوية: يُقترح مراجعة الفاتورة."},
+    {"when": {"all": [{"fact": "new_connection", "is": "yes"}, {"not": {"fact": "documents_attached", "is": "yes"}}]},
+     "action": "request_info", "reason": "يلزم إرفاق المستندات المطلوبة قبل معالجة الطلب."},
+    {"when": {"all": [{"fact": "new_connection", "is": "yes"}, {"record": "account_active", "op": "==", "value": false}]},
+     "action": "human_review", "reason": "الحساب غير مفعّل: يبتّ الموظف المختص في الطلب."},
+    {"when": {"fact": "new_connection", "is": "yes"}, "action": "process_connection",
+     "reason": "طلب توصيل أو حساب مكتمل المستندات: يُقترح البدء في المعالجة."}
+  ],
+  "default_action": "human_review",
+  "default_reason": "لم تنطبق أي قاعدة على هذه الحالة؛ يبتّ فيها الموظف المختص.",
+  "goal": {"description": "معالجة الطلبات دون أن يعود المتعامل بالشكوى ذاتها.", "weights": {"resolved": 1.0, "reopened": -1.0, "hours_to_resolve": -0.01}},
+  "review_language": "ar"
+}
