@@ -197,8 +197,9 @@ export default function WorkflowsPage() {
     setLearned((n) => n + 1);
   }, []);
 
+  // Loads once the page is shown; load() sets state only after the server answers
   useEffect(() => {
-    load();
+    Promise.resolve().then(load);
   }, [load]);
 
   const selectWorkflow = (name: string) => {

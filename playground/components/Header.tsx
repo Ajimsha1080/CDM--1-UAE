@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { StatusBadge } from "./StatusBadge";
 import { cdmApi } from "../lib/cdm-api";
-import { Key, ShieldCheck, Check, Terminal, ExternalLink, Menu } from "lucide-react";
+import { Key, ShieldCheck, Menu } from "lucide-react";
 import { useMobileNav } from "./MobileNavContext";
 import { LanguageToggle } from "./LanguageContext";
 
@@ -43,8 +43,8 @@ export function Header() {
         const err = await res.json().catch(() => ({}));
         setTestResult(`Auth Failed: ${err.detail || res.statusText}`);
       }
-    } catch (e: any) {
-      setTestResult(`Connection Failed: ${e.message}`);
+    } catch (e: unknown) {
+      setTestResult(`Connection Failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setTesting(false);
     }
