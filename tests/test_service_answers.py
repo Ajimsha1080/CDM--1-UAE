@@ -190,3 +190,16 @@ def test_a_filled_in_field_is_not_offered_as_a_service():
         "من الشركة إلى الأفرادنوع الخدمة\nنص", "\\ التوصيلات الدائمةالخدمات الرئيسية\nنص",
         "تغيير اسم المالكتقديم طلب الخدمة\nرسوم الخدمة 50 درهم"]}, tenant_id="t")
     assert [docs.plain_name(name) for _, name in docs.service_names("t")] == ["تغيير اسم المالك"]
+
+
+def test_a_name_without_a_service_s_usual_parts_is_marked():
+    from cdm.synthesis.document_retriever import DocumentKnowledgeRetriever
+    from types import SimpleNamespace
+
+    from cdm.synthesis.service_answers import ServiceAnswers
+
+    docs = DocumentKnowledgeRetriever(load_demo_documents=False)
+    docs.index_document({"doc_id": "g", "title": "دليل", "chunks": [
+        "المدير العام\nكلمة المدير العام في افتتاح الدليل", "نقل عداد الكهرباء\nرسوم الخدمة 300 درهم لكل عداد"]}, tenant_id="t")
+    facts = {f["name"]: f["details"] for f in ServiceAnswers(SimpleNamespace(answer_synthesizer=SimpleNamespace(doc_retriever=docs)), SimpleNamespace(facts=lambda t: [])).facts("t")}
+    assert facts == {"المدير العام": False, "نقل عداد الكهرباء": True}

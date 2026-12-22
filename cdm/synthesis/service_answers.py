@@ -7,7 +7,7 @@ import hashlib
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from cdm.language import has_arabic
+from cdm.language import fold_text, has_arabic
 from cdm.security.prompt_injection import find_injection_signals
 
 MAX_CHOICES = 3
@@ -21,6 +21,12 @@ _TEXT = {  # (Arabic, English)
     "source": ("المصدر: {title}. راجعه الموظفون بتاريخ {date}.", "Source: {title}. Checked by staff on {date}."),
 }
 FACT_FIELDS = ("fee", "duration", "documents")
+# Words a service's own pages carry in a guide (its fee, channels, documents ...). A name whose pages have none of them
+# is often an introduction or a heading; but some guides list real services without them, so it is only shown last.
+SERVICE_PARTS = tuple(fold_text(w) for w in (
+    "رسوم الخدمة", "الرسوم", "قنوات تقديم الخدمة", "المستندات المطلوبة", "الوثائق المطلوبة", "وصف الخدمة",
+    "متطلبات الخدمة", "شروط الخدمة", "خطوات الخدمة", "مخرج الخدمة", "زمن انجاز", "مدة انجاز",
+    "service fee", "required documents", "service channels"))
 
 
 class ServiceAnswers:
@@ -46,7 +52,8 @@ class ServiceAnswers:
 
     def facts(self, tenant_id: str) -> List[Dict[str, Any]]:
         """Every service with what staff checked. status: checked, changed (the document's text is no longer the one
-        that was checked: not shown to anyone until it is checked again) or unchecked."""
+        that was checked: not shown to anyone until it is checked again) or unchecked. details: its pages carry a
+        service's usual parts (a fee, channels, documents ...); without them it may be an introduction or a heading."""
         saved = {(f["doc_id"], f["service"]): f for f in self.store.facts(tenant_id)}
         texts: Dict[Tuple[str, str], List[str]] = {}
         for p in self.docs.passages:
@@ -58,7 +65,8 @@ class ServiceAnswers:
             same = fact and fact["text_hash"] == hashlib.sha256("\n".join(texts[doc_id, service]).encode()).hexdigest()
             out.append({"doc_id": doc_id, "service": service, "name": self.docs.plain_name(service),
                         "status": "checked" if same else "changed" if fact else "unchecked",
-                        **{k: fact[k] if fact else "" for k in FACT_FIELDS}, "checked_at": fact["checked_at"] if fact else None})
+                        **{k: fact[k] if fact else "" for k in FACT_FIELDS}, "checked_at": fact["checked_at"] if fact else None,
+                        "details": any(w in fold_text(" ".join(texts[doc_id, service])) for w in SERVICE_PARTS)})
         return out
 
     def choices(self, question: str, tenant_id: str) -> List[Tuple[str, str]]:

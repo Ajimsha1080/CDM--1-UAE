@@ -15,6 +15,7 @@ export interface ServiceFact extends ServiceRef {
   duration: string;
   documents: string;
   checked_at: number | null;
+  details?: boolean; // its pages carry a service's usual parts; without them it may be an introduction or a heading
 }
 
 export interface AskReply {
@@ -446,6 +447,7 @@ export interface TenantLLMStatus {
   settings?: { api_base: string; model_name: string; key_hint: string; updated_at: number; updated_by: string } | null;
   messages_go_to?: string | null;
   outside_service?: boolean | null;
+  reader?: { kind: string; model?: string | null; address?: string | null } | null;
 }
 
 export interface WorkflowSummary {

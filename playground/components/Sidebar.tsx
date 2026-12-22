@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -103,7 +103,26 @@ const NAV_ITEMS = [
   },
 ];
 
+// Staff of an organization need only its cases and its service answers; the other pages are for developers. The
+// choice is kept in this browser only, and every page still opens from its address.
+const STAFF_PAGES = ["/workflows", "/answers"];
+const STAFF_ONLY_KEY = "cdm-staff-pages-only";
+const STAFF_ONLY_CHANGED = "cdm-staff-pages-only-changed";
+function subscribeStaffOnly(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(STAFF_ONLY_CHANGED, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(STAFF_ONLY_CHANGED, onChange);
+  };
+}
+
 export function Sidebar() {
+  const staffOnly = useSyncExternalStore(subscribeStaffOnly, () => window.localStorage.getItem(STAFF_ONLY_KEY) === "1", () => false);
+  const setStaffOnly = (on: boolean) => {
+    window.localStorage.setItem(STAFF_ONLY_KEY, on ? "1" : "0");
+    window.dispatchEvent(new Event(STAFF_ONLY_CHANGED));
+  };
   const pathname = usePathname();
   const [latency, setLatency] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
@@ -162,7 +181,7 @@ export function Sidebar() {
         <div className="px-3 pb-2 text-[10px] font-mono font-semibold uppercase tracking-widest text-[#A8A29E]">
           {t("Workspaces", "مساحات العمل")}
         </div>
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => !staffOnly || STAFF_PAGES.includes(item.href)).map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;
           return (
@@ -201,6 +220,14 @@ export function Sidebar() {
             </Link>
           );
         })}
+
+        <button
+          type="button"
+          onClick={() => setStaffOnly(!staffOnly)}
+          className="w-full text-start px-3 py-2 rounded-xl text-[11px] text-[#78716C] hover:text-[#1C1917] hover:bg-[#F4F1E9]"
+        >
+          {staffOnly ? t("Show all pages", "عرض كل الصفحات") : t("Show staff pages only", "عرض صفحات الموظفين فقط")}
+        </button>
 
         <div className="pt-6 px-3 pb-2 text-[10px] font-mono font-semibold uppercase tracking-widest text-[#A8A29E]">
           {t("Documentation", "التوثيق")}

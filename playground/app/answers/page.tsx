@@ -171,7 +171,8 @@ export default function AnswersPage() {
     }
   }, [t]);
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
-  const matching = facts.filter((s) => s.name.includes(search.trim()));
+  // Names whose pages carry no fee, channels or documents are often a guide's introduction or headings: shown last
+  const matching = facts.filter((s) => s.name.includes(search.trim())).sort((a, b) => Number(b.details !== false) - Number(a.details !== false));
   return (
     <div className="space-y-6 text-xs">
       <div>
@@ -198,7 +199,9 @@ export default function AnswersPage() {
             return (
               <li key={id} className="py-2 border-t border-[#E8E5DC] space-y-2">
                 <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? "" : id)} className="w-full flex flex-wrap justify-between gap-2 text-start">
-                  <span dir="auto" className="font-semibold">{s.name}</span>
+                  <span dir="auto" className={s.details === false ? "text-[#78716C]" : "font-semibold"}>
+                    {s.name}{s.details === false && <span className="text-xs"> · {t("may not be a service", "قد لا تكون خدمة")}</span>}
+                  </span>
                   <span className={s.status === "changed" ? "text-[#92400E]" : "text-[#78716C]"}>{(lang === "ar" ? STATUS_AR : STATUS)[s.status]}{s.fee ? `: ${s.fee}` : ""}</span>
                 </button>
                 {open === id && <FactEditor service={s} approverKey={approverKey} onDone={load} />}

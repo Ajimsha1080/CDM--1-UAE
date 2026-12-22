@@ -26,7 +26,11 @@ CDM_SECRETS_KEY=<32 random bytes in base64: python -c "import base64,secrets; pr
 CDM_BOOTSTRAP_API_KEY_HASH=<sha256 of your first key: python -c "import hashlib,sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())" cdm_your_key>
 CDM_BOOTSTRAP_TENANT_ID=your_organization
 CDM_LLM_PROVIDER=none
+CDM_CORS_ORIGINS=https://cdm.example.ae
 ```
+
+`CDM_CORS_ORIGINS` lists the web addresses whose pages may call CDM from a browser, such as the staff pages. In
+production none may until it is set.
 
 Then:
 

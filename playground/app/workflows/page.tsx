@@ -21,7 +21,7 @@ const OUTCOME_AR: Record<string, string> = { resolved: "تمت المعالجة"
 const ANSWERS: FactAnswer[] = ["yes", "no", "unknown"];
 const field = "w-full text-xs px-3 py-2 rounded-lg luxury-input text-[#1C1917]";
 const button = "px-3 py-2 rounded-lg text-xs font-semibold disabled:opacity-50";
-type Pack = { name?: string; questions?: Record<string, string> } & Record<string, unknown>;
+type Pack = { name?: string; title?: string; questions?: Record<string, string> } & Record<string, unknown>;
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message) || fallback;
 const YES_NO = ["", "yes", "no"] as const;
 const asBool = (v: string) => (v === "" ? undefined : v === "yes");
@@ -155,6 +155,27 @@ function RuleCheckPanel({ name }: { name: string }) {
       )}
     </section>
   );
+}
+
+/** Where case messages go, in Arabic, from the data the server sends with its English sentence. */
+function destinationAr(llm: TenantLLMStatus): string {
+  const r = llm.reader;
+  const model = r?.model || "نموذج غير محدد";
+  const at = r?.address ? ` على ${r.address}` : "";
+  switch (r?.kind) {
+    case "own":
+      return `نموذجكم الخاص: ${model}${at}${llm.outside_service ? "، وهو خدمة خارجية اخترتموها" : "، على شبكتكم"}. لا يُرسل شيء إلى نموذج الخادم.`;
+    case "anthropic":
+      return `نموذج الخادم: Claude (${model}) من Anthropic${at}، وهو خدمة خارجية قد تعالج الرسائل خارج الدولة. لإبقاء الرسائل لدى جهة تختارونها، أضيفوا نموذجكم الخاص.`;
+    case "groq":
+      return `نموذج الخادم: Groq (${model})${at}، وهو خدمة خارجية. لإبقاء الرسائل لدى جهة تختارونها، أضيفوا نموذجكم الخاص.`;
+    case "none":
+      return "لا يوجد نموذج لغوي: ليس للخادم نموذج ولم تضيفوا نموذجاً. تبقى الرسائل على الخادم، وتؤخذ الحقائق مما ترسلونه ومن المراجعين فقط.";
+    case "mock":
+      return "نموذج اختبار مُبرمج على الخادم، لا يصلح للاستخدام الفعلي. تبقى الرسائل على الخادم.";
+    default:
+      return "غير معروف: لم يحدد الخادم النموذج الذي يستخدمه.";
+  }
 }
 
 export default function WorkflowsPage() {
@@ -385,7 +406,7 @@ export default function WorkflowsPage() {
         )}
         {llm?.messages_go_to && (
           <p className={`p-2 rounded-lg border ${llm.outside_service ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]" : "border-[#E8E5DC] bg-white"}`}>
-            <b>{t("Where your case messages go:", "وجهة رسائل الحالات:")}</b> {llm.messages_go_to}
+            <b>{t("Where your case messages go:", "وجهة رسائل الحالات:")}</b> {lang === "ar" ? destinationAr(llm) : llm.messages_go_to}
           </p>
         )}
         {llm && !llm.can_store_keys && (
@@ -412,7 +433,9 @@ export default function WorkflowsPage() {
           {["refund", ...packs.map((p) => p.name)].map((name) => (
             <li key={name} className="flex flex-wrap items-center justify-between gap-2 border border-[#E8E5DC] rounded-lg p-2">
               <span>
-                <b>{name}</b> {name === "refund" ? t("(built in, reviewed on the Refund Review page)", "(مدمج، ويُراجع في صفحة مراجعة المبالغ المستردة)") : `v${packs.find((p) => p.name === name)?.version}`}
+                <b>{name === "refund" ? t("Refunds", "المبالغ المستردة") : packs.find((p) => p.name === name)?.title || name}</b>{" "}
+                <span dir="ltr" className="text-xs text-[#78716C]">{name}</span>{" "}
+                {name === "refund" ? t("(built in, reviewed on the Refund Review page)", "(مدمج، ويُراجع في صفحة مراجعة المبالغ المستردة)") : `v${packs.find((p) => p.name === name)?.version}`}
               </span>
               <span title={Object.values(level(name)?.next_level_needs || {}).flat().join("\n")}>
                 {t("Level", "المستوى")} {level(name)?.level ?? "?"} · {(lang === "ar" ? LEVEL_LABELS_AR : LEVEL_LABELS)[level(name)?.name || ""] || "…"}
@@ -430,7 +453,7 @@ export default function WorkflowsPage() {
         <div className="flex flex-wrap gap-2">
           {examples.map((ex) => (
             <button key={ex.name} type="button" onClick={() => setEditor(JSON.stringify(ex, null, 2))} className={`${button} border border-[#E8E5DC] bg-white`}>
-              {t("Start from", "البدء من")} {ex.name}
+              {t("Start from", "البدء من")} {ex.title || ex.name}
             </button>
           ))}
         </div>
@@ -441,7 +464,7 @@ export default function WorkflowsPage() {
 
       {selected && (
         <section className="luxury-card p-4 rounded-xl space-y-3">
-          <h2 className="text-sm font-bold">{t("Cases:", "الحالات:")} {selected}</h2>
+          <h2 className="text-sm font-bold">{t("Cases:", "الحالات:")} {packs.find((p) => p.name === selected)?.title || selected}</h2>
           <form onSubmit={submitCase} className="grid md:grid-cols-2 gap-3">
             <label className="space-y-1"><span>{t("Message (remove names and personal details)", "الرسالة (احذف الأسماء والبيانات الشخصية)")}</span>
               <textarea dir="auto" required rows={3} maxLength={8192} value={caseText} onChange={(e) => setCaseText(e.target.value)} className={field} /></label>

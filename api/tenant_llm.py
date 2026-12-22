@@ -29,6 +29,9 @@ class TenantLLMStatus(BaseModel):
     # Where this tenant's case messages are sent to be read, in plain words, and whether that is an outside service
     messages_go_to: Optional[str] = None
     outside_service: Optional[bool] = None
+    # The same, as data, so a page can say it in its own language: kind (own, groq, anthropic, none, mock, unknown),
+    # model and address
+    reader: Optional[Dict[str, Any]] = None
 
 
 def is_outside(api_base: Optional[str]) -> bool:
@@ -52,27 +55,37 @@ def where_messages_go(settings: Optional[TenantLLMSettings], server: Dict[str, A
             + (", an outside service you chose." if outside else ", on your own network.")
             + " Nothing goes to the server's LLM.",
             "outside_service": outside,
+            "reader": {"kind": "own", "model": settings.model_name, "address": settings.api_base},
         }
     kind = server.get("kind")
+    reader = {"kind": kind or "unknown", "model": server.get("model"), "address": server.get("address")}
     if kind == "groq":
         return {
             "messages_go_to": f"The server's LLM: Groq ({server.get('model') or 'unknown model'}) at "
             f"{server.get('address') or 'its API'}, an outside service. To keep messages with a provider you choose, "
             "add your own LLM.",
-            "outside_service": True,
+            "outside_service": True, "reader": reader,
+        }
+    if kind == "anthropic":
+        return {
+            "messages_go_to": f"The server's LLM: Claude ({server.get('model') or 'unknown model'}) by Anthropic at "
+            f"{server.get('address') or 'its API'}, an outside service, which may process messages outside your "
+            "country. To keep messages with a provider you choose, add your own LLM.",
+            "outside_service": True, "reader": reader,
         }
     if kind == "none":
         return {
             "messages_go_to": "No LLM: the server has none and you have not added one. Messages stay on the server; "
             "facts come only from what you send and from your reviewers.",
-            "outside_service": False,
+            "outside_service": False, "reader": reader,
         }
     if kind == "mock":
         return {
             "messages_go_to": "The server's scripted test LLM, not for real use. Messages stay on the server.",
-            "outside_service": False,
+            "outside_service": False, "reader": reader,
         }
-    return {"messages_go_to": "Unknown: the server could not say which LLM it uses.", "outside_service": None}
+    return {"messages_go_to": "Unknown: the server could not say which LLM it uses.", "outside_service": None,
+            "reader": {**reader, "kind": "unknown"}}
 
 
 class TenantLLMCheck(BaseModel):

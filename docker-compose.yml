@@ -27,6 +27,9 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - CDM_LLM_COGNITION=${CDM_LLM_COGNITION:-0}
       - CDM_MAX_UPLOAD_MB=${CDM_MAX_UPLOAD_MB:-10}
+      # Web addresses whose pages may call CDM from a browser, comma-separated (the staff pages: http://localhost:3000
+      # on a staff computer, or https://<your domain> on a server). Production allows none until this is set.
+      - CDM_CORS_ORIGINS=${CDM_CORS_ORIGINS:-}
       # Refuse to start on the scripted mock. With CDM_LLM_PROVIDER=none every tenant brings its own LLM.
       - CDM_REQUIRE_REAL_LLM=${CDM_REQUIRE_REAL_LLM:-1}
       - CDM_SECRETS_KEY=${CDM_SECRETS_KEY:-}

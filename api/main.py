@@ -429,9 +429,10 @@ async def lifespan(app: FastAPI):
                 "answers. Set GROQ_API_KEY, or CDM_LLM_PROVIDER=none if every tenant brings its own LLM, "
                 "and CDM_REQUIRE_REAL_LLM=1 to refuse to start instead."
             )
-        if is_prod and server_llm_kind() == "groq":
+        if is_prod and server_llm_kind() in ("groq", "anthropic"):
             logger.warning(
-                "Messages of tenants without their own LLM are sent to Groq, an outside service, to be read. "
+                f"Messages of tenants without their own LLM are sent to {server_llm_kind().title()}, an outside "
+                "service, to be read. "
                 "For data that must not leave your providers, set CDM_LLM_PROVIDER=none and have each tenant add "
                 "its own LLM (PUT /v1/tenant/llm)."
             )
@@ -2151,23 +2152,28 @@ def get_diagnostics(tenant: Dict[str, str] = Depends(authenticate_and_rate_limit
 
 
 def describe_server_llm() -> Dict[str, Any]:
-    """The server's LLM: its kind, and for Groq the model and address that tenants' messages are sent to."""
+    """The server's LLM: its kind, and for Groq or Claude the model and address that tenants' messages are sent to."""
     kind = server_llm_kind()
     llm = getattr(runtime_agent_loop, "llm", None)
     out: Dict[str, Any] = {"kind": kind}
     if kind == "groq":
         out["model"] = getattr(getattr(llm, "config", None), "model_name", None)
         out["address"] = getattr(llm, "api_base", None)
+    elif kind == "anthropic":
+        out["model"] = getattr(getattr(llm, "config", None), "model_name", None)
+        out["address"] = str(getattr(getattr(llm, "client", None), "base_url", "") or "https://api.anthropic.com")
     return out
 
 
 def server_llm_kind() -> str:
-    """'groq', 'none' (tenants bring their own) or 'mock' (scripted answers: never for real use)."""
+    """'groq', 'anthropic', 'none' (tenants bring their own) or 'mock' (scripted answers: never for real use)."""
+    from cdm.llm.anthropic_provider import AnthropicProvider
     from cdm.llm.groq_provider import GroqProvider
     from cdm.llm.local_provider import MockLLMProvider, NoLLMProvider
 
     llm = getattr(runtime_agent_loop, "llm", None)
-    for kind, cls in (("mock", MockLLMProvider), ("none", NoLLMProvider), ("groq", GroqProvider)):
+    for kind, cls in (("mock", MockLLMProvider), ("none", NoLLMProvider), ("groq", GroqProvider),
+                      ("anthropic", AnthropicProvider)):
         if isinstance(llm, cls):
             return kind
     return "unknown"

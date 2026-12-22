@@ -421,6 +421,24 @@ def test_status_says_where_messages_go_and_whether_that_is_an_outside_service(tm
     server["kind"] = "none"
     gone = c.delete("/v1/tenant/llm").json()
     assert gone["outside_service"] is False and "Messages stay on the server" in gone["messages_go_to"]
+    server.update(kind="anthropic", model="claude-haiku-5-5", address="https://api.anthropic.com")
+    claude = c.get("/v1/tenant/llm").json()
+    assert claude["outside_service"] is True and "Claude (claude-haiku-5-5) by Anthropic" in claude["messages_go_to"]
+    assert claude["reader"] == {"kind": "anthropic", "model": "claude-haiku-5-5", "address": "https://api.anthropic.com"}
+    assert own["reader"]["kind"] == "own" and own["reader"]["model"] == "gpt-x"
+
+
+def test_the_server_knows_when_its_llm_is_claude(monkeypatch):
+    from types import SimpleNamespace
+
+    import api.main as main
+    from cdm.llm.anthropic_provider import AnthropicProvider
+    from cdm.llm.base import LLMProviderConfig
+
+    llm = AnthropicProvider(LLMProviderConfig(provider_type="anthropic", model_name="claude-haiku-5-5"), client=object())
+    monkeypatch.setattr(main, "runtime_agent_loop", SimpleNamespace(llm=llm))
+    assert main.server_llm_kind() == "anthropic"
+    assert main.describe_server_llm()["model"] == "claude-haiku-5-5"
 
 
 @pytest.mark.parametrize("address, outside", [
