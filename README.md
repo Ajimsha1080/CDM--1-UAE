@@ -1,16 +1,25 @@
-# CDM-1 — a decision engine for UAE government and business work, in Arabic
+<h1 align="center">CDM-1</h1>
+<h3 align="center">Cognitive AI for UAE government and business decisions, in Arabic</h3>
+<p align="center"><b>منظومة القرار المعرفي</b> — ذكاء معرفي لقرارات الجهات الحكومية والأعمال في دولة الإمارات</p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v0.1.0--alpha-orange.svg" alt="Release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
-  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.14-blue.svg" alt="Python">
+  <img src="https://img.shields.io/badge/Cognitive%20AI-perceive%20%C2%B7%20remember%20%C2%B7%20reason%20%C2%B7%20plan%20%C2%B7%20learn-6f42c1.svg" alt="Cognitive AI">
   <img src="https://img.shields.io/badge/Arabic-UAE%20formal%20%2B%20Emirati-green.svg" alt="Arabic">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v0.1.0--alpha-orange.svg" alt="Release"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.14-blue.svg" alt="Python">
 </p>
 
-**CDM-1** reads requests and complaints, in formal UAE government Arabic, everyday Emirati Arabic or English, and
-proposes what to do with each one: which action, why, and which past cases were like it. **A person always makes the
-final decision.** Rules you write decide the proposal; a language model only reads the message, and its reading counts
-only when it quotes the message. Every step is recorded in a signed audit trail.
+<p align="center">
+  <b>Perceives</b> the message · <b>remembers</b> past cases · <b>reasons</b> over rules and evidence ·
+  <b>predicts</b> what follows each action · <b>plans</b> · <b>knows when it is unsure</b> · <b>learns</b> from your decisions
+</p>
+
+**CDM-1 is a cognitive AI.** It reads requests and complaints, in formal UAE government Arabic, everyday Emirati
+Arabic or English, and proposes what to do with each one: which action, why, and which past cases were like it.
+**A person always makes the final decision.** Rules you write decide the proposal. A language model is only one of
+CDM's senses: it reads the message, and its reading counts only when it quotes the message. Every step is recorded in a
+signed audit trail.
 
 Each organization describes its own work as a **workflow** (questions, records, actions and rules, written as data, not
 code). CDM then learns from that organization's own decided cases, says when a new case is unlike anything seen before,
@@ -18,6 +27,7 @@ and shows what tended to happen after each action. None of the learned parts cha
 staff and measured.
 
 <p align="center">
+  <a href="#cognitive-ai">Cognitive AI</a> •
   <a href="#uae-arabic">UAE Arabic</a> •
   <a href="#-quickstart-60-seconds">Quickstart</a> •
   <a href="#what-has-been-tested">What has been tested</a> •
@@ -25,6 +35,34 @@ staff and measured.
   <a href="#-system-architecture">Architecture</a> •
   <a href="deploy/SERVER.md">Run it on a server</a>
 </p>
+
+---
+
+## Cognitive AI
+
+CDM's cognitive engine (`cdm/cognitive/engine.py`) is CDM's own code, not a language model. It runs every case through
+the same loop:
+
+```
+ message ─► Perception ─► Context ─► Memory ─► World model ─► Reasoning ─► Decision ─► Planning ─► Metacognition ─► proposal ─► person decides
+                                        ▲                                                                                          │
+                                        └──────────────────────────── learning from the person's decision and the outcome ◄────────┘
+```
+
+| Ability | What CDM does | Where |
+| :--- | :--- | :--- |
+| **Perception** | Turns a message, its records and its documents into facts, entities and signals, each with a confidence | `cdm/perception/` |
+| **Context** | Follows a conversation over several turns, resolves what "it" and "that request" refer to, and notices when a person contradicts themselves | `cdm/context/` |
+| **Working memory** | Holds the current goal, open questions and hypotheses while a case is handled | `cdm/memory/working_memory.py` |
+| **Long-term memory** | Episodic (what was done and what happened), semantic (rules and facts of the domain) and procedural (step-by-step procedures) | `cdm/memory/` |
+| **Case memory** | Finds earlier cases a person decided that are like this one, by meaning, in Arabic or English. Memory can only make CDM more careful, never less | `cdm/learning/case_memory.py` |
+| **World model** | Predicts, for each action, what tended to follow in similar past cases, and warns when a case is unlike anything seen before | `cdm/world_model/` |
+| **Reasoning** | Applies the workflow's rules and policy to the evidence, step by step, and keeps a traceable proof of why | `cdm/reasoning/` |
+| **Causal reasoning** | Separates cause from coincidence and answers "what if" questions only where the evidence supports them | `cdm/causal/` |
+| **Planning** | Breaks a goal into steps, checks each step's conditions against the world model, compares alternative plans, and ranks actions toward a workflow's goal | `cdm/planning/`, `cdm/workflows/` |
+| **Metacognition** | Knows when it should not answer: it holds back and asks a person when evidence contradicts itself, confidence is low, policy forbids the action or a message looks like an attack, and it stops a task that keeps failing | `cdm/cognitive/engine.py`, `cdm/security/prompt_injection.py`, `cdm/agent/loop.py` |
+| **Learning** | Each workflow trains its own neural network on its own decided cases (shadow only), and earns trust only from measured agreement with its reviewers | `cdm/learning/` |
+| **Accountability** | Every step is signed (HMAC-SHA256), so the record of what CDM saw, thought and proposed cannot be changed unnoticed | `cdm/inference/provenance.py` |
 
 ---
 
