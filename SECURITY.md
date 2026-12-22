@@ -15,8 +15,8 @@ We take the security of CDM-1 and its control loop architecture seriously. If yo
 
 ### Private Reporting Process
 
-Please report all security vulnerabilities privately by emailing:
-**`security-cdm@proton.me`** (or use GitHub Private Vulnerability Reporting via the Security tab of the repository).
+Please report all security vulnerabilities privately through GitHub: open the repository's **Security** tab and choose
+**Report a vulnerability** (https://github.com/Ajimsha1080/CDM--1-UAE/security/advisories/new). Only the maintainers see the report.
 
 In your report, please include:
 1. **Description**: Clear description of the vulnerability and potential impact.

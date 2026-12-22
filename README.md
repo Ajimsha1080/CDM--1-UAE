@@ -276,7 +276,7 @@ Every decision, tool call, and policy evaluation produced by CDM-1 is hashed and
 
 * **Tamper-Evident Audit Trails**: Logs cannot be modified or retroactively altered without invalidating signatures.
 * **Deterministic Sandboxing**: Shell and file tools are strictly jailed with execution timeouts, memory caps, and forbidden command registries.
-* **Security Contact**: Report any vulnerabilities responsibly to `security-cdm@proton.me` per our [SECURITY.md](SECURITY.md).
+* **Security Contact**: Report vulnerabilities privately through GitHub ([Report a vulnerability](https://github.com/Ajimsha1080/CDM--1-UAE/security/advisories/new)), as [SECURITY.md](SECURITY.md) explains.
 
 ---
 

@@ -10,10 +10,10 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [
-    { name = "The CDM-1 Project Contributors", email = "security-cdm@proton.me" }
+    { name = "The CDM-1 Project Contributors" }
 ]
 maintainers = [
-    { name = "The CDM-1 Maintainers", email = "security-cdm@proton.me" }
+    { name = "Ajimsha1080" }
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
