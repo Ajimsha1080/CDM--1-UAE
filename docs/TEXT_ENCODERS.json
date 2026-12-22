@@ -4,25 +4,25 @@
       "encoder": "hashed words (no encoder)",
       "parameters": 0,
       "dim": 512,
-      "ms_per_text": 0.23
+      "ms_per_text": 0.21
     },
     {
       "encoder": "sentence-transformers/all-MiniLM-L6-v2",
       "parameters": 22713216,
       "dim": 384,
-      "ms_per_text": 6.33
+      "ms_per_text": 11.19
     },
     {
       "encoder": "answerdotai/ModernBERT-base",
       "parameters": 149014272,
       "dim": 768,
-      "ms_per_text": 62.84
+      "ms_per_text": 69.0
     },
     {
       "encoder": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
       "parameters": 117653760,
       "dim": 384,
-      "ms_per_text": 11.01
+      "ms_per_text": 19.99
     }
   ],
   "runs": [
@@ -61,7 +61,7 @@
           "encoder": "hashed words (no encoder)",
           "parameters": 0,
           "dim": 512,
-          "ms_per_text": 0.36,
+          "ms_per_text": 0.19,
           "facts": {
             "item_problem": {
               "test": {
@@ -111,7 +111,7 @@
           "encoder": "sentence-transformers/all-MiniLM-L6-v2",
           "parameters": 22713216,
           "dim": 384,
-          "ms_per_text": 9.12,
+          "ms_per_text": 7.83,
           "facts": {
             "item_problem": {
               "test": {
@@ -161,7 +161,7 @@
           "encoder": "answerdotai/ModernBERT-base",
           "parameters": 149014272,
           "dim": 768,
-          "ms_per_text": 86.6,
+          "ms_per_text": 77.09,
           "facts": {
             "item_problem": {
               "test": {
@@ -211,7 +211,7 @@
           "encoder": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
           "parameters": 117653760,
           "dim": 384,
-          "ms_per_text": 12.22,
+          "ms_per_text": 22.71,
           "facts": {
             "item_problem": {
               "test": {
@@ -286,7 +286,7 @@
           "encoder": "hashed words (no encoder)",
           "parameters": 0,
           "dim": 512,
-          "ms_per_text": 0.17,
+          "ms_per_text": 0.23,
           "facts": {
             "disputes_debt": {
               "test": {
@@ -312,7 +312,7 @@
           "encoder": "sentence-transformers/all-MiniLM-L6-v2",
           "parameters": 22713216,
           "dim": 384,
-          "ms_per_text": 4.71,
+          "ms_per_text": 8.69,
           "facts": {
             "disputes_debt": {
               "test": {
@@ -338,7 +338,7 @@
           "encoder": "answerdotai/ModernBERT-base",
           "parameters": 149014272,
           "dim": 768,
-          "ms_per_text": 50.49,
+          "ms_per_text": 67.3,
           "facts": {
             "disputes_debt": {
               "test": {
@@ -364,7 +364,7 @@
           "encoder": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
           "parameters": 117653760,
           "dim": 384,
-          "ms_per_text": 10.31,
+          "ms_per_text": 24.1,
           "facts": {
             "disputes_debt": {
               "test": {
@@ -415,7 +415,7 @@
           "encoder": "hashed words (no encoder)",
           "parameters": 0,
           "dim": 512,
-          "ms_per_text": 0.17,
+          "ms_per_text": 0.21,
           "facts": {
             "asks_admin_rights": {
               "test": {
@@ -441,7 +441,7 @@
           "encoder": "sentence-transformers/all-MiniLM-L6-v2",
           "parameters": 22713216,
           "dim": 384,
-          "ms_per_text": 5.17,
+          "ms_per_text": 17.06,
           "facts": {
             "asks_admin_rights": {
               "test": {
@@ -467,7 +467,7 @@
           "encoder": "answerdotai/ModernBERT-base",
           "parameters": 149014272,
           "dim": 768,
-          "ms_per_text": 51.43,
+          "ms_per_text": 62.62,
           "facts": {
             "asks_admin_rights": {
               "test": {
@@ -493,7 +493,7 @@
           "encoder": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
           "parameters": 117653760,
           "dim": 384,
-          "ms_per_text": 10.5,
+          "ms_per_text": 13.17,
           "facts": {
             "asks_admin_rights": {
               "test": {

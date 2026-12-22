@@ -4,7 +4,7 @@
 > decisions and the outcome rule were written for this check (not real customers), so these numbers show whether
 > the models can learn from Arabic text at all, not how they will do on your cases.
 
-- Date: 2026-12-19 00:30 +0530; commit `cabeaa3` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 593 s.
+- Date: 2026-12-22 17:35 +0530; commit `34fdf28`; Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 580 s.
 - Text encoder: text-encoder:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42.
 - Cases: refund_request, 3 situations x 8 phrasings x 5 items = 120 per register (formal UAE, Emirati). No facts and no records: only the Arabic message tells the cases apart. No LLM is used.
 - Network, within a register: four rounds, each testing 2 of the 8 phrasings on a network trained on the other 6, so every phrasing is tested once and never seen in its training: 24 distinct test sentences per register (each with 5 items). One sentence read wrong moves a score by about 4 points.
@@ -48,12 +48,12 @@ A person chose the situation's action 60% of the time, another action otherwise;
 | Train -> test | Reader | reads the text | used | own check: model / average error, win share | test error: shown / average | unfamiliar |
 |---|---|---|---|---|---:|---:|
 | formal UAE -> formal UAE | no encoder | no | action average | Only the action differs between these cases: no fact, record or message tells them apart, so a case model would only repeat the per-action average. | 0.261 / 0.261 | 0% |
-| formal UAE -> formal UAE | paraphrase-multilingual-MiniLM-L12-v2 | yes | action average | 0.346 / 0.337, 40% | 0.261 / 0.261 | 23% |
+| formal UAE -> formal UAE | paraphrase-multilingual-MiniLM-L12-v2 | yes | action average | 0.367 / 0.337, 28% | 0.261 / 0.261 | 23% |
 | Emirati -> Emirati | no encoder | no | action average | Only the action differs between these cases: no fact, record or message tells them apart, so a case model would only repeat the per-action average. | 0.261 / 0.261 | 0% |
-| Emirati -> Emirati | paraphrase-multilingual-MiniLM-L12-v2 | yes | action average | 0.361 / 0.337, 30% | 0.261 / 0.261 | 27% |
+| Emirati -> Emirati | paraphrase-multilingual-MiniLM-L12-v2 | yes | action average | 0.397 / 0.337, 9% | 0.261 / 0.261 | 27% |
 | formal UAE -> Emirati | no encoder | no | action average | Only the action differs between these cases: no fact, record or message tells them apart, so a case model would only repeat the per-action average. | 0.241 / 0.241 | 0% |
-| formal UAE -> Emirati | paraphrase-multilingual-MiniLM-L12-v2 | yes | action average | 0.369 / 0.254, 1% | 0.241 / 0.241 | 42% |
+| formal UAE -> Emirati | paraphrase-multilingual-MiniLM-L12-v2 | yes | action average | 0.331 / 0.254, 7% | 0.241 / 0.241 | 42% |
 | both -> both | no encoder | no | action average | Only the action differs between these cases: no fact, record or message tells them apart, so a case model would only repeat the per-action average. | 0.245 / 0.245 | 0% |
-| both -> both | paraphrase-multilingual-MiniLM-L12-v2 | yes | action average | 0.239 / 0.247, 58% | 0.245 / 0.245 | 33% |
+| both -> both | paraphrase-multilingual-MiniLM-L12-v2 | yes | action average | 0.188 / 0.247, 97% | 0.245 / 0.245 | 33% |
 
 Without a text encoder the world model reads facts and records only, so with neither it can only give the per-action average: that row is the floor the encoder has to beat. Its only varying input is then the action, so it says so and shows the average, and it never finds a case unfamiliar.

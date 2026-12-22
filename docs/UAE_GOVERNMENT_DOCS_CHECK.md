@@ -4,7 +4,7 @@
 > the questions were written for this check**, and the Emirati wording is not yet checked by a native speaker. It
 > measures finding the passage that holds the answer, not the wording of an answer and not decisions on cases.
 
-- Date: 2026-12-21 13:24 +0530; commit `24697a5` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. No LLM is used.
+- Date: 2026-12-22 17:12 +0530; commit `4b804db`; Windows-11-10.0.26300-SP0; Python 3.14.0. No LLM is used.
 - Text encoder for the search by meaning: paraphrase-multilingual-MiniLM-L12-v2.
 
 | Document | characters | passages | SHA-256 |

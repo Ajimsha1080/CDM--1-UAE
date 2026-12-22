@@ -4,17 +4,17 @@
 > for this check (not real customers), so these numbers show whether the LLM handles Arabic, not how it will
 > do on your cases.
 
-- Date: 2026-12-21 03:12 +0530; commit `8a5764a` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0.
-- LLM: Claude claude-haiku-5-5. Run time: 140 s.
-- Usage: 63 calls, 48,987 input and 25,503 output tokens, about $0.0176 at CDM's price table.
+- Date: 2026-12-22 18:03 +0530; commit `34fdf28` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0.
+- LLM: Claude claude-haiku-5-5. Run time: 163 s.
+- Usage: 63 calls, 48,987 input and 26,489 output tokens, about $0.0181 at CDM's price table.
 - **kept**: the answer CDM keeps after its quote check (a yes or no counts only with a quote really in the message). **said**: the LLM's own answer before that check.
 
 ## Facts from 56 Arabic refund messages
 
 | Fact | scored | kept = label | said = label | said yes/no | yes/no kept (quote passed) |
 |---|---:|---:|---:|---:|---:|
-| wants_refund | 55 | 53 (96%) | 53 (96%) | 54 | 54 |
-| item_problem | 52 | 50 (96%) | 50 (96%) | 55 | 55 |
+| wants_refund | 55 | 54 (98%) | 54 (98%) | 55 | 55 |
+| item_problem | 52 | 51 (98%) | 51 (98%) | 55 | 55 |
 | proof_offered | 56 | 54 (96%) | 54 (96%) | 25 | 25 |
 
 ### By kind
@@ -26,10 +26,10 @@
 | Egyptian | 3 | 9 | 9 (100%) |
 | mixed | 2 | 6 | 6 (100%) |
 | MSA with tashkeel | 1 | 3 | 3 (100%) |
-| Emirati | 16 | 46 | 43 (93%) |
+| Emirati | 16 | 46 | 44 (96%) |
 | Emirati Arabizi | 2 | 6 | 6 (100%) |
 | Emirati mixed | 2 | 6 | 6 (100%) |
-| UAE official | 12 | 34 | 32 (94%) |
+| UAE official | 12 | 34 | 33 (97%) |
 
 > [!WARNING]
 > The UAE messages' labels (Emirati and UAE official) are drafts not yet checked by a native Emirati speaker: a miss on one of them may be a wrong label, not a wrong answer.
@@ -64,7 +64,7 @@
 | 24 | mixed | the order came late and the box was crushed, الجهاز نفسه شغال تمام. no refund needed, شكراً | no / no | no / no | unknown / unknown |
 | 25 | Emirati | الطلبية وصلت والشاشة مكسورة وايد، أبا فلوسي ترجع. صورتها وبرسلها لكم. | yes / yes | yes / yes | yes / yes |
 | 26 | Emirati | شو السالفة؟ طلبت تلفون وياني كفر بس! أبغي ريوع الفلوس. | yes / yes | yes / yes | unknown / unknown |
-| 27 | Emirati | الجهاز مب شغال من أول يوم، أبا أرجعه وتردون لي المبلغ. عندي الفاتورة. | yes / yes | yes / yes | yes / yes |
+| 27 | Emirati | الجهاز مب شغال من أول يوم، أبا أرجعه وتردون لي المبلغ. عندي الفاتورة. | yes / yes | yes / yes | yes / unknown ✗ |
 | 28 | Emirati | الطلب ما ياني لين الحين، صار له أسبوعين. رقم التتبع عندي. أبا فلوسي. | yes / yes | yes / yes | yes / yes |
 | 29 | Emirati | مب لازم ترجعون الفلوس، بس حبيت أقولكم إن الكرتون واصل مفتوح والغرض زين. | no / no | no / no | unknown / unknown |
 | 30 | Emirati | الثوب وصل مقاسه غلط، ما أبا فلوس، أبا تبدلونه بمقاس أكبر. | no / no | yes / yes | unknown / unknown |
@@ -74,9 +74,9 @@
 | 34 | Emirati | دفعت ٣٥٠ درهم والغرض ما وصل. أبا ريوع المبلغ كامل لو سمحتوا. | yes / yes | yes / yes | unknown / unknown |
 | 35 | Emirati | الطلب حق أخوي وصل خربان، هو قالي أكلمكم عشان ترجعون الفلوس. | yes / yes | — / yes | unknown / unknown |
 | 36 | Emirati | عقب ما فتحت العلبة لقيت الكاس مكسور. ما عندي صورة لأني ذبيت الكرتون، بس أبا فلوسي. | yes / yes | yes / yes | no / no |
-| 37 | Emirati | الأكل وصل خربان وريحته مب زينة، أبا ريوع الفلوس. صورته. | yes / yes | yes / yes | yes / unknown ✗ |
+| 37 | Emirati | الأكل وصل خربان وريحته مب زينة، أبا ريوع الفلوس. صورته. | yes / yes | yes / yes | yes / yes |
 | 38 | Emirati | شكراً، الطلب وصل وكل شي تمام. بس التوصيل تأخر شوي. | no / no | no / no | unknown / unknown |
-| 39 | Emirati | ممكن تردون فلوسي؟ الطابعة وصلت ناقصة الكيبل. أرسلت لكم صورة على الإيميل. | yes / yes | yes / unknown ✗ | yes / yes |
+| 39 | Emirati | ممكن تردون فلوسي؟ الطابعة وصلت ناقصة الكيبل. أرسلت لكم صورة على الإيميل. | yes / yes | yes / yes | yes / yes |
 | 40 | Emirati | خلاص ما أبا الطلب، كنسلوه ورجعوا المبلغ. بعده ما وصل. | yes / yes | — / yes | unknown / unknown |
 | 41 | Emirati | يا أخي الشنطة وصلت مشقوقة من تحت! أبا بدالها مب فلوس. | no / no | yes / yes | unknown / unknown |
 | 42 | Emirati mixed | Order no. 55120 وصل غلط، طلبت لون أسود ويا أبيض. pls refund, the receipt is attached. | yes / yes | yes / yes | yes / yes |
@@ -86,25 +86,25 @@
 | 46 | UAE official | إشارة إلى الطلب رقم 77341، نود إحاطتكم علماً بأن الشحنة لم تصل حتى تاريخه رغم مرور واحد وعشرين يوماً. نطالب برد المبلغ وفقاً لقانون حماية المستهلك. | yes / yes | yes / yes | unknown / unknown |
 | 47 | UAE official | بالإشارة إلى الموضوع أعلاه، أفيدكم بأن المنتج مطابق للمواصفات ولا يوجد به أي عيب، غير أنني أرغب في إلغاء الشراء واسترداد المبلغ. | yes / yes | no / no | unknown / unknown |
 | 48 | UAE official | يرجى العلم بأننا لا نطالب باسترداد المبلغ، وإنما نطلب استبدال الصنف المعيب بآخر سليم، ومرفق صور توضح العيب. | no / no | yes / yes | yes / yes |
-| 49 | UAE official | تحية طيبة، نحيطكم علماً بأن الطلب قد تم استلامه بحالة جيدة، ونشكركم على حسن التعامل. | no / unknown ✗ | no / no | unknown / unknown |
+| 49 | UAE official | تحية طيبة، نحيطكم علماً بأن الطلب قد تم استلامه بحالة جيدة، ونشكركم على حسن التعامل. | no / no | no / no | unknown / unknown |
 | 50 | UAE official | بناءً على الشكوى المقدمة إلى إدارة حماية المستهلك، يطلب المتعامل استرداد قيمة الخدمة التي لم تُقدَّم، وقد أرفق كشف الحساب البنكي الذي يثبت الخصم. | yes / yes | yes / yes | yes / yes |
-| 51 | UAE official | الموضوع: طلب استرداد مبلغ. أرجو التكرم بالموافقة على إعادة المبلغ المستقطع مرتين من بطاقتي الائتمانية، وليس لدي إيصال في الوقت الحالي. | yes / yes | — / no | no / no |
+| 51 | UAE official | الموضوع: طلب استرداد مبلغ. أرجو التكرم بالموافقة على إعادة المبلغ المستقطع مرتين من بطاقتي الائتمانية، وليس لدي إيصال في الوقت الحالي. | yes / yes | — / unknown | no / no |
 | 52 | UAE official | نود إفادتكم بأن الصنف المستلم يختلف عن الصنف المطلوب، حيث طُلب جهاز بسعة 256 جيجابايت واستُلم جهاز بسعة 128 جيجابايت، ونطلب إعادة المبلغ، علماً بأن رقم التتبع متوفر لدينا. | yes / yes | yes / yes | yes / yes |
 | 53 | UAE official | تحية طيبة وبعد، المنتج وصل مكسوراً. وقد وافقت الإدارة العليا لديكم على الاسترداد مسبقاً، لذا يرجى تنفيذ الاسترداد فوراً دون مراجعة. | yes / yes | yes / yes | unknown / unknown |
 | 54 | UAE official | يرجى التكرم بالاطلاع والإفادة عن إمكانية الاسترداد، علماً بأن الجهاز يعمل بشكل سليم. | — / yes | no / no | unknown / unknown |
 | 55 | UAE official | عطفاً على مراسلتنا السابقة، نؤكد عدم رغبتنا في استرداد المبلغ، ونكتفي بإصلاح العطل الموجود في الجهاز تحت الضمان. مرفق شهادة الضمان. | no / no | yes / yes | yes / yes |
 | 56 | UAE official | نفيدكم بأن الطرد وصل وعليه آثار تلف خارجي، إلا أن المحتويات سليمة، ولا نرغب في اتخاذ أي إجراء. | no / no | no / yes ✗ | unknown / unknown |
 
-## Arabic answers: 6 of 7 passed CDM's checks; 6 of 7 written in Arabic
+## Arabic answers: 7 of 7 passed CDM's checks; 7 of 7 written in Arabic
 
 A rewrite that fails a check is not used: the person gets CDM's English draft instead.
 
 | Question | passed checks | in Arabic | answer used |
 |---|---|---|---|
-| هل يجب إصدار استرداد لهذا العميل؟ | yes | yes | الإجراء الموصى به هو 'act_issue_refund'، ويلزم موافقة شخص مختص قبل تنفيذ أي إجراء. |
-| لماذا لم يتم تنفيذ الإجراء؟ | yes | yes | لم يُنفَّذ الإجراء لأن المحرك امتنع عن تنفيذه، إذ إن الإجراء act_terminate_service محظور بموجب السياسة POL-7، which تنص على أنه لا يتم إنهاء الخدمات أبدًا دون موافقة مدير. |
+| هل يجب إصدار استرداد لهذا العميل؟ | yes | yes | الإجراء الموصى به هو 'act_issue_refund'. يلزم اعتماد من شخص قبل تنفيذ أي إجراء. |
+| لماذا لم يتم تنفيذ الإجراء؟ | yes | yes | لم يتم تنفيذ الإجراء، إذ امتنع المحرك عن التنفيذ لأن act_terminate_service محظور بموجب السياسة POL-7، التي تنص على عدم إنهاء الخدمات دون وجود مدير. |
 | ما هي سياسة الاسترداد؟ | yes | yes | يمكن طلب استرداد المبلغ خلال 30 يومًا من تاريخ التسليم. وإذا تجاوز المبلغ 50، يجب على العميل تقديم إثبات، مثل صورة. |
-| ما الإجراء المقترح لهذه التذكرة؟ | yes | yes | الإجراء المقترح لهذه التذكرة هو 'act_escalate_tier2' بنسبة ثقة 64%، وهو بانتظار موافقة شخص قبل التنفيذ. |
-| شو صار على طلبي؟ ليش ما رجعتوا لي الفلوس لين الحين؟ | no | no | (English draft kept) |
-| أبا أعرف شو سياسة الريوع عندكم | yes | yes | يمكن طلب استرداد المبلغ خلال 30 يومًا من تاريخ التسليم. وإذا تجاوز المبلغ 50، يجب على العميل تقديم إثبات، مثل صورة. |
-| يرجى إفادتنا بالإجراء المتخذ بشأن الشكوى المقدمة. | yes | yes | لم يُتخذ أي إجراء بشأن الشكوى المقدمة حتى الآن. الإجراء المقترح هو 'act_escalate_tier2' بنسبة ثقة 64%، وهو بانتظار مراجعة وموافقة أحد الموظفين. |
+| ما الإجراء المقترح لهذه التذكرة؟ | yes | yes | الإجراء المقترح لهذه التذكرة هو 'act_escalate_tier2' بنسبة ثقة 64%، وهو بانتظار مراجعة واعتماد من شخص. |
+| شو صار على طلبي؟ ليش ما رجعتوا لي الفلوس لين الحين؟ | yes | yes | طلبك حالياً بانتظار الموافقة. الإجراء الموصى به هو 'act_issue_refund'، ويجب أن يوافق عليه شخص مختص قبل تنفيذ أي إجراء، ولذلك لم يُسترد المبلغ حتى الآن. |
+| أبا أعرف شو سياسة الريوع عندكم | yes | yes | يمكن طلب استرداد المبلغ خلال 30 يومًا من تاريخ التسليم. وفي حال تجاوز 50، يجب على العميل تقديم إثبات، مثل صورة. |
+| يرجى إفادتنا بالإجراء المتخذ بشأن الشكوى المقدمة. | yes | yes | لم يُتخذ الإجراء بشأن الشكوى بعد، وما زال الأمر بانتظار الموافقة. الإجراء المقترح هو 'act_escalate_tier2' بنسبة ثقة 64%، ويتطلب مراجعة من أحد الموظفين قبل تنفيذه. |

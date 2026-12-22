@@ -4,7 +4,7 @@
 > them on Booking.com in 2016. The label is the customer's own rating, not a decision a team made: this shows how the
 > network reads real customers, not how it would do on a business's own decisions.
 
-- Date: 2026-12-21 11:55 +0530; commit `ca32e52`; Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 314 s. No LLM is used.
+- Date: 2026-12-22 17:17 +0530; commit `4b804db`; Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 281 s. No LLM is used.
 - Data: [HARD](https://github.com/elnagara/HARD-Arabic-Dataset) (Elnagar et al., 2018), balanced reviews, SHA-256 `1939c1ca59ff50bd...`. No licence is stated: used for testing only.
 - 17,012 reviews of 224 hotels whose name gives a place in the UAE, and 264 reviews from any country with clear Gulf words (مب, هب, وايد; 181 unhappy), which the network never learns from. The customers' nationality is not known, so these are not proven to be Emirati.
 - 5 random draws. Each learns from 100 or 200 reviews, half unhappy, and is tested on 300 reviews of UAE hotels it never saw, half unhappy, and on all the reviews with Gulf words.
@@ -16,4 +16,4 @@ Share right, averaged over unhappy and happy customers, so guessing scores 50%; 
 | UAE hotels | 100 | 62% (60%-64%) | 75% (72%-79%) | 76% (73%-79%) |
 | UAE hotels | 200 | 65% (64%-67%) | 76% (73%-79%) | 77% (74%-81%) |
 | Gulf words | 100 | 58% (55%-61%) | 69% (67%-73%) | 74% (71%-78%) |
-| Gulf words | 200 | 60% (58%-63%) | 71% (69%-73%) | 75% (73%-78%) |
+| Gulf words | 200 | 60% (58%-63%) | 71% (69%-73%) | 74% (73%-76%) |

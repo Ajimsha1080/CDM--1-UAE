@@ -4,7 +4,7 @@
 > translated from English into Arabic, and the labels are question types, not decisions a team made: this measures
 > reading, not how CDM would do for a real team. **There is no Emirati in this data**; Saudi is the nearest dialect.
 
-- Date: 2026-12-21 12:04 +0530; commit `ca32e52` (with uncommitted changes); Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 533 s.
+- Date: 2026-12-22 17:25 +0530; commit `34fdf28`; Windows-11-10.0.26300-SP0; Python 3.14.0. Run time: 492 s.
 - Data: [ArBanking77](https://github.com/SinaLab/ArBanking77) (Jarrar et al., 2023, CC BY-SA 4.0), version `2e3a5639`, corpus SHA-256 `38863ae4093840f2...`.
 - Text encoder: text-encoder:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@e8f8c211226b894fcb81acc59f3b34ba3efd5f42.
 - 5 random draws of 8 of the 77 question types; in each, 20 training messages per type (160 cases) and up to 20 test messages per type in each variety. Choosing at random is right 12.5% of the time.
@@ -18,7 +18,7 @@ Mean over the draws (lowest-highest draw).
 | formal | formal (MSA) | 79% (75%-82%) | 92% (86%-96%) | 92% (85%-96%) | 800 |
 | formal | Saudi | 45% (33%-52%) | 71% (65%-79%) | 77% (72%-85%) | 800 |
 | formal | Palestinian | 52% (48%-57%) | 69% (59%-74%) | 73% (60%-80%) | 800 |
-| formal + Palestinian | formal (MSA) | 77% (73%-81%) | 90% (87%-92%) | 91% (89%-93%) | 800 |
+| formal + Palestinian | formal (MSA) | 77% (73%-81%) | 90% (87%-92%) | 91% (89%-94%) | 800 |
 | formal + Palestinian | Saudi | 57% (41%-73%) | 74% (72%-77%) | 78% (71%-82%) | 800 |
 | formal + Palestinian | Palestinian | 70% (62%-76%) | 77% (72%-81%) | 82% (75%-86%) | 800 |
 
@@ -31,6 +31,6 @@ The dialect reader puts the Emirati and Gulf words it knows in formal Arabic and
 | formal | formal (MSA) | +0.6 | -0.5 to +1.8 | 0% |
 | formal | Saudi | +5.9 | +3.8 to +8.1 | 49% |
 | formal | Palestinian | +4.0 | +1.8 to +6.1 | 40% |
-| formal + Palestinian | formal (MSA) | +1.1 | -0.1 to +2.4 | 0% |
-| formal + Palestinian | Saudi | +4.2 | +1.9 to +6.6 | 49% |
+| formal + Palestinian | formal (MSA) | +1.2 | +0.0 to +2.6 | 0% |
+| formal + Palestinian | Saudi | +4.1 | +1.8 to +6.5 | 49% |
 | formal + Palestinian | Palestinian | +4.2 | +2.1 to +6.5 | 40% |
