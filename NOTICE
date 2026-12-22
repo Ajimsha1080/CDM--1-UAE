@@ -8,8 +8,8 @@ Third-Party Software Acknowledgments and Notices
 ===============================================================================
 
 1. ModernBERT
-   This product incorporates architectures and pre-trained representations from
-   ModernBERT (answerdotai/ModernBERT-base).
+   Optional: the tokenizer of ModernBERT (answerdotai/ModernBERT-base) can be used
+   by the data preprocessor. It is not in the Docker image.
    Copyright (c) 2024 Answer.AI and LightOn.
    Licensed under the Apache License, Version 2.0.
    https://github.com/AnswerDotAI/ModernBERT
@@ -48,3 +48,10 @@ Third-Party Software Acknowledgments and Notices
    Copyright (c) 2023 Anthropic, PBC.
    Licensed under the MIT License.
    https://github.com/anthropics/anthropic-sdk-python
+
+9. paraphrase-multilingual-MiniLM-L12-v2 (the text encoder in the Docker image)
+   sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2, downloaded at build
+   time and pinned by revision and file hash; it reads Arabic and English by meaning.
+   Copyright (c) 2019 Nils Reimers, UKP Lab, TU Darmstadt.
+   Licensed under the Apache License, Version 2.0.
+   https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2

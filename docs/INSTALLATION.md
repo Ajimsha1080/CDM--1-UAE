@@ -21,8 +21,8 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/Ajimsha1080/CDM-1.git
-cd CDM-1
+git clone https://github.com/Ajimsha1080/CDM--1-UAE.git
+cd CDM--1-UAE
 
 # Create an isolated Python virtual environment
 python -m venv .venv

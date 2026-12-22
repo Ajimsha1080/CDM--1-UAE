@@ -73,11 +73,11 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/cdm-project/cdm-1"
-Repository = "https://github.com/cdm-project/cdm-1.git"
-Documentation = "https://github.com/cdm-project/cdm-1/tree/main/docs"
-Issues = "https://github.com/cdm-project/cdm-1/issues"
-Changelog = "https://github.com/cdm-project/cdm-1/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/Ajimsha1080/CDM--1-UAE"
+Repository = "https://github.com/Ajimsha1080/CDM--1-UAE.git"
+Documentation = "https://github.com/Ajimsha1080/CDM--1-UAE/tree/main/docs"
+Issues = "https://github.com/Ajimsha1080/CDM--1-UAE/issues"
+Changelog = "https://github.com/Ajimsha1080/CDM--1-UAE/blob/main/CHANGELOG.md"
 
 [project.scripts]
 cdm = "cdm.cli:main"

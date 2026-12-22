@@ -14,8 +14,8 @@ Thank you for your interest in contributing to CDM-1! This document provides gui
 ### Local Environment Setup
 ```bash
 # Clone the repository
-git clone https://github.com/Ajimsha1080/CDM-1.git
-cd CDM-1
+git clone https://github.com/Ajimsha1080/CDM--1-UAE.git
+cd CDM--1-UAE
 
 # Create and activate a clean virtual environment
 python -m venv .venv

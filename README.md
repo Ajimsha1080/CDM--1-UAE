@@ -1,33 +1,102 @@
-# CDM-1 — Neuro-Symbolic Cognitive Decision Model
-### Production-Hardened Cognitive Engine & Deterministic Safety Governor for Autonomous Agents
+# CDM-1 — a decision engine for UAE government and business work, in Arabic
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v0.1.0--alpha-orange.svg" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
-  <a href="https://pytorch.org/"><img src="https://img.shields.io/badge/PyTorch-2.12+-EE4C2C.svg" alt="Framework"></a>
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.14-blue.svg" alt="Python">
-  <a href="https://github.com/cdm-project/cdm-1/actions/workflows/ci.yml"><img src="https://github.com/cdm-project/cdm-1/actions/workflows/ci.yml/badge.svg" alt="CDM-1 CI"></a>
-  <img src="https://img.shields.io/badge/API-OpenAI%20%26%20Claude%20Drop--In-purple.svg" alt="Compatibility">
+  <img src="https://img.shields.io/badge/Arabic-UAE%20formal%20%2B%20Emirati-green.svg" alt="Arabic">
 </p>
 
-<p align="center">
-  <strong>CDM-1</strong> is an open-source <strong>Neuro-Symbolic Cognitive Decision Architecture</strong> engineered for enterprise reliability. CDM-1 is a decision engine for any domain: each business brings its own data, its own rules (as a <strong>domain pack</strong>) and its own LLM, and CDM-1 adds deterministic policy gating, memory of past decisions, measured trust, human approval and a signed audit trail. Its API also speaks the OpenAI and Claude request formats.
-</p>
+**CDM-1** reads requests and complaints, in formal UAE government Arabic, everyday Emirati Arabic or English, and
+proposes what to do with each one: which action, why, and which past cases were like it. **A person always makes the
+final decision.** Rules you write decide the proposal; a language model only reads the message, and its reading counts
+only when it quotes the message. Every step is recorded in a signed audit trail.
+
+Each organization describes its own work as a **workflow** (questions, records, actions and rules, written as data, not
+code). CDM then learns from that organization's own decided cases, says when a new case is unlike anything seen before,
+and shows what tended to happen after each action. None of the learned parts changes a proposal; they are shown to
+staff and measured.
 
 <p align="center">
+  <a href="#uae-arabic">UAE Arabic</a> •
   <a href="#-quickstart-60-seconds">Quickstart</a> •
-  <a href="#-key-features">Key Features</a> •
-  <a href="#-api-compatibility-openai--claude-request-formats">API Compatibility</a> •
+  <a href="#what-has-been-tested">What has been tested</a> •
+  <a href="#folders">Folders</a> •
   <a href="#-system-architecture">Architecture</a> •
-  <a href="#-developer-playground-ui">Playground UI</a> •
-  <a href="#-benchmarks">Benchmarks</a>
+  <a href="deploy/SERVER.md">Run it on a server</a>
 </p>
+
+---
+
+## UAE Arabic
+
+CDM is built for the UAE: **formal government Arabic first, everyday Emirati Arabic second.** Other Arabic dialects are
+out of scope.
+
+| Part | How it handles UAE Arabic |
+| :--- | :--- |
+| **Reading a message** | The organization's language model reads the message and answers the workflow's questions, quoting the message. Any OpenAI-compatible model can be used, including one hosted in the UAE (for example Falcon), or Claude, or none at all. |
+| **Spelling** | Every comparison of text folds Arabic spelling variants (أ/إ/آ/ا, ة/ه, ى/ي, diacritics, tatweel) first (`cdm/language.py`). |
+| **Meaning** | A multilingual text encoder (paraphrase-multilingual-MiniLM-L12-v2) reads Arabic and English by meaning. It is on in the Docker image. |
+| **Emirati words** | A dialect reader puts Emirati words into formal Arabic before the encoder reads them (`CDM_NETWORK_DIALECT_READING=1`, on in the Docker image). |
+| **Rules (general cases)** | A workflow's rules work on the facts read from the message, so a formal and an Emirati message with the same facts get the same proposal. |
+| **Neural network** | Each workflow trains its own network on its own decided cases (shadow only). |
+| **World model** | Predicts, per action, what tended to follow in similar past cases, and warns when a case is unlike past ones (shown only). |
+| **Service questions** | Staff upload official service guides; CDM answers people's questions only from facts an approver has checked (`POST /v1/documents/ask`). |
+| **Staff pages** | The web pages for staff are in Arabic, right to left, with an English switch. |
+
+An example workflow in Arabic, for water and electricity requests, is in
+[`docs/packs/uae_utility_service_request.json`](docs/packs/uae_utility_service_request.json).
+
+**Known limits.** Most checks of everyday Emirati Arabic use AI-made messages, because no public Emirati data with real
+decisions and outcomes was found. Short, vague Emirati follow-up messages are still sometimes misread. The learned parts
+need an organization's real past cases to be useful. See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+
+---
+
+## What has been tested
+
+Every report below was written by its script from a live run; none is edited by hand. Each says what its data is: real,
+or AI-made.
+
+| Report | What it checks |
+| :--- | :--- |
+| [VERIFICATION.md](docs/VERIFICATION.md) | The full test suite (zero skips), the end-to-end smoke test and the Docker sandbox tests |
+| [UAE_COURT_CASES_CHECK.md](docs/UAE_COURT_CASES_CHECK.md) | The neural network on real UAE Federal Supreme Court decisions (formal Arabic) |
+| [UAE_COURT_GENERAL_CASES_CHECK.md](docs/UAE_COURT_GENERAL_CASES_CHECK.md) | Rules on real court appeals, read by a language model |
+| [UAE_GOVERNMENT_DOCS_CHECK.md](docs/UAE_GOVERNMENT_DOCS_CHECK.md) | Finding answers in real UAE government documents |
+| [UAE_GOVERNMENT_ANSWERS_CHECK.md](docs/UAE_GOVERNMENT_ANSWERS_CHECK.md) | Answers from real UAE government service guides |
+| [UAE_HOTEL_REVIEWS_CHECK.md](docs/UAE_HOTEL_REVIEWS_CHECK.md) | The neural network on real Arabic reviews of UAE hotels |
+| [EMIRATI_SPEECH_CHECK.md](docs/EMIRATI_SPEECH_CHECK.md) | How much real Emirati speech the dialect reader recognises |
+| [ARABIC_LEARNING_CHECK.md](docs/ARABIC_LEARNING_CHECK.md) | The neural network and world model on Arabic cases |
+| [ARABIC_LLM_CHECK.md](docs/ARABIC_LLM_CHECK.md) | A real language model reading Arabic |
+| [ARABIC_BANKING_CHECK.md](docs/ARABIC_BANKING_CHECK.md) | The neural network on Arabic banking questions (ArBanking77) |
+| [WORLD_MODEL_REAL_OUTCOMES_CHECK.md](docs/WORLD_MODEL_REAL_OUTCOMES_CHECK.md) | The world model on real outcomes, and the same requests in Emirati |
+| [REAL_DATA_CHECK.md](docs/REAL_DATA_CHECK.md) | Rules and learning on public data with real decisions |
+| [TEXT_ENCODERS.md](docs/TEXT_ENCODERS.md) | How much meaning each text encoder carries |
+
+---
+
+## Folders
+
+| Folder | What is in it |
+| :--- | :--- |
+| `cdm/` | The engine: workflows and rules (`workflows/`), learning (`learning/`), world model (`world_model/`), memory and text encoder (`memory/`), language models (`llm/`), Arabic text handling (`language.py`) |
+| `api/` | The web API (FastAPI) |
+| `playground/` | The staff pages (Next.js), in Arabic and English |
+| `deploy/` | Running CDM on a server: HTTPS, closed ports, daily backups ([SERVER.md](deploy/SERVER.md)) |
+| `docs/` | Guides, the test reports above, and the example Arabic workflow (`docs/packs/`) |
+| `scripts/` | Tools: the checks behind the reports, backups, API keys, smoke test |
+| `tests/` | The test suite |
+| `research/` | AI-made datasets used by tests and checks, and benchmark code |
+| `trial/` | A small example workflow (hotel guest complaints) |
+| `sdk/` | A Python client for the API |
 
 ---
 
 ## ⚡ Why CDM-1?
 
-Enterprises cannot deploy unconstrained LLMs into production environments where a single hallucination causes financial loss, security breaches, or regulatory non-compliance. Prompt engineering and system prompts are easily bypassed by prompt injection and model drift.
+A language model on its own can be talked into a wrong answer and cannot show why it decided. CDM keeps the decision with rules and a person, and uses the model only to read.
 
 | Capability | Standard Generative LLM (GPT-4 / Claude) | CDM-1 Cognitive Architecture |
 | :--- | :--- | :--- |
@@ -65,7 +134,7 @@ CDM-1 coordinates a strict **4-Layer Neuro-Symbolic Control Loop**:
 ```
  ┌─────────────────────────────────────────────────────────────┐
  │ Layer 1: Foundation Model Layer (Optional / Untrusted)      │
- │ • Tenant's own LLM, else the server's Groq model, or none   │
+ │ • Tenant's own LLM, else the server's (Groq/Claude), or none│
  │ • Output: Proposed Action {tool, args, reason}              │
  └──────────────────────────────┬──────────────────────────────┘
                                 │ Proposed Action
@@ -101,8 +170,8 @@ CDM-1 coordinates a strict **4-Layer Neuro-Symbolic Control Loop**:
 
 ### 1. Clone & Install
 ```bash
-git clone https://github.com/cdm-project/cdm-1.git
-cd cdm-1
+git clone https://github.com/Ajimsha1080/CDM--1-UAE.git
+cd CDM--1-UAE
 
 # Install locked production dependencies
 pip install -r requirements.txt
@@ -188,6 +257,10 @@ The included Next.js playground gives operators a no-code visual interface:
    * **Procedural**: Multi-step Standard Operating Procedures (SOPs).
    * **Documents**: Drag-and-drop document ingestion (`.pdf`, `.docx`, `.txt`) into vector memory.
 6. **Agent Runs (`/agent`)**: Autonomous agent control loops with human-in-the-loop approval buttons and cryptographic HMAC verification.
+7. **Workflows (`/workflows`)**: Define a workflow, connect your language model, assess cases and decide them (the main staff page).
+8. **Service answers (`/answers`)**: Check the facts taken from uploaded service guides, and answer questions staff could not.
+
+A switch in the menu shows only the two staff pages (Workflows and Service answers).
 
 ---
 
@@ -217,5 +290,5 @@ We welcome community contributions! Please check out:
 ---
 
 <p align="center">
-  Built with ❤️ for enterprise reliability and open-source intelligence.
+  Made for UAE government and business work, in Arabic.
 </p>

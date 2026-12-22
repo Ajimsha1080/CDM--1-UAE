@@ -1,7 +1,6 @@
 # Hotel trial
 
 - `guest_complaint/guest_complaint.json`: the guest complaint workflow. Tests: `tests/test_guest_complaint_pack.py`.
-- `emirati_check.xlsx`: for a native Emirati speaker. Made by `scripts/make_emirati_review_file.py`.
 
 ## Start the workflow
 
