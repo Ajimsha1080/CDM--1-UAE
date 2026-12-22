@@ -126,8 +126,8 @@ def main():
         # 5. Database & HMAC Provenance Verification
         if run_id:
             print("\n[Step 5] Cryptographic HMAC Provenance Verification on Audit Trail...")
-            audit_dir = os.environ.get("CDM_AUDIT_DIR", "experiments/agent_runs")
-            audit_mgr = AuditTrailManager(audit_dir=audit_dir)
+            # Without CDM_AUDIT_DIR, the folder the server itself writes to (under CDM_DATA_DIR)
+            audit_mgr = AuditTrailManager(audit_dir=os.environ.get("CDM_AUDIT_DIR"))
             valid, issues = audit_mgr.verify_run_audit(run_id)
             if valid:
                 print("    [+] HMAC Signature Verification: PASSED (All step signatures verified)")

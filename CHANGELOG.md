@@ -8,7 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
+Arabic throughout, answers about services from facts a person checked, and playground screens for a pilot.
+
 ### Added
+- **Playground screens for a pilot**: the pilot report, case import, the LLM check, trying a workflow's rules on its decided
+  cases before saving them, removing checked facts, answer ratings and usage.
 - **The person confirms the service, and the fee comes only from a checked list.** `POST /v1/documents/ask` answers a
   question with up to three services to choose from and "none of these"; the chosen one's fee, time and documents are those an
   approver checked and saved (`PUT /v1/documents/facts`), never an LLM's wording or the document's raw text. A fact is not
@@ -74,8 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Supreme Court judgments the Ministry of Justice publishes (`docs/UAE_COURT_CASES_CHECK.md`).
 - `scripts/uae_hotel_reviews_check.py`: the per-workflow network on real Arabic reviews of UAE hotels
   (`docs/UAE_HOTEL_REVIEWS_CHECK.md`).
-- `trial/`: a hotel guest complaint workflow for a first trial, and an Excel file in which a native speaker checks the
-  Emirati wording (`scripts/make_emirati_review_file.py`).
+- `trial/`: a hotel guest complaint workflow for a first trial.
 
 ### Changed
 - The Docker image turns on the networks' dialect reader (`CDM_NETWORK_DIALECT_READING=1`; `0` turns it off). Networks
@@ -99,6 +104,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The image copied its Python libraries twice: a `chown -R` after copying them made Docker write a second full copy.
   Files are now owned by the app user as they are copied (`COPY --chown`), and `__pycache__` folders below the top
   level are no longer copied in.
+- Claude Opus 5.6 and Sonnet 5.6 get the refusal fallback and their own prices.
+- The smoke test looks for the audit trail under `CDM_DATA_DIR`, where the server writes it, and says when no LLM ran.
+
+### Security
+- `transformers` 5.25.0 (CVE-2026-145808).
 
 ## [1.1.0] - 2026-12-12 (Pilot Release)
 

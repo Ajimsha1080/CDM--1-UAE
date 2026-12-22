@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Cognitive%20AI-perceive%20%C2%B7%20remember%20%C2%B7%20reason%20%C2%B7%20plan%20%C2%B7%20learn-6f42c1.svg" alt="Cognitive AI">
   <img src="https://img.shields.io/badge/Arabic-UAE%20formal%20%2B%20Emirati-green.svg" alt="Arabic">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v0.1.0--alpha-orange.svg" alt="Release"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.2.0-orange.svg" alt="Release"></a>
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.14-blue.svg" alt="Python">
 </p>
 
