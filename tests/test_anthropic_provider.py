@@ -87,6 +87,15 @@ def test_haiku_has_no_fallback_and_cost_uses_its_price():
     assert p.total_usage()["request_count"] == 1
 
 
+@pytest.mark.parametrize("model, cost", [("claude-opus-5-6", 24.00), ("claude-sonnet-5-6", 12.00)])
+def test_the_5_6_models_get_the_fallback_and_their_own_price(model, cost):
+    p = _provider([_response("hello", in_tok=1_000_000, out_tok=1_000_000)], model=model)
+    resp = p.complete([LLMMessage(role="user", content="hi")], tenant_id="t3")
+    call = p.client.beta.messages.calls[0]
+    assert call["betas"] == ["server-side-fallback-2026-07-01"] and call["fallbacks"] == "default"
+    assert resp.cost_usd == pytest.approx(cost)
+
+
 def test_refusal_and_cut_off_are_errors_not_answers():
     p = _provider([_response("", stop_reason="refusal")])
     with pytest.raises(RuntimeError, match="refused"):

@@ -21,8 +21,9 @@ logger = logging.getLogger("cdm.llm.anthropic")
 DEFAULT_CLAUDE_MODEL = "claude-opus-5-5"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-# Models that accept the server-side refusal fallback; on a decline the API reruns the request on another model
-_FALLBACK_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5")
+# Models that accept the server-side refusal fallback; on a decline the API reruns the request on another model.
+# From Anthropic's "Fallback models" reference, read 2026-12-22 (Haiku 5.5 has none).
+_FALLBACK_MODELS = ("claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5-5")
 
 
 def _has_open_object(node: Any) -> bool:

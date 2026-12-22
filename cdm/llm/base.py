@@ -21,10 +21,12 @@ PRICING_PER_MILLION: Dict[str, Tuple[float, float]] = {
     "mock": (0.0, 0.0),
 }
 
-# Anthropic API prices (USD per million input, output tokens); check them on Anthropic's pricing page. Haiku 5.5's
+# Anthropic API prices (USD per million input, output tokens) from Anthropic's pricing page, read 2026-12-22. Haiku 5.5's
 # are for prompts up to 100K tokens. Kept apart so an unknown Claude model is priced as Claude, not as an open model.
 CLAUDE_PRICING_PER_MILLION: Dict[str, Tuple[float, float]] = {
+    "claude-opus-5-6": (4.00, 20.00),
     "claude-opus-5-5": (4.00, 20.00),
+    "claude-sonnet-5-6": (2.00, 10.00),
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-haiku-5-5": (0.10, 0.50),
 }
