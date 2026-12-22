@@ -505,7 +505,7 @@ async def limit_request_body_size(request: Request, call_next):
         try:
             if int(content_length) > limit:
                 return JSONResponse(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                     content={
                         "error": "PayloadTooLarge",
                         "detail": f"Request payload exceeds maximum allowed size of {limit} bytes ({limit_mb} MB).",
@@ -526,7 +526,7 @@ async def limit_request_body_size(request: Request, call_next):
             bytes_received += len(body)
             if bytes_received > limit:
                 raise HTTPException(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                     detail=f"Streamed payload exceeds maximum allowed size of {limit} bytes ({limit_mb} MB).",
                 )
         return message
@@ -539,7 +539,7 @@ async def limit_request_body_size(request: Request, call_next):
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """Structured response for request model validation errors."""
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
             "error": "ValidationError",
             "detail": jsonable_encoder(exc.errors()),
@@ -1859,7 +1859,7 @@ async def upload_document(
     contents = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(contents) > MAX_UPLOAD_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"Uploaded document exceeds maximum allowed size of {MAX_UPLOAD_MB} MB.",
         )
 

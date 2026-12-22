@@ -23,6 +23,8 @@ from cdm.execution.audit import AuditTrailManager
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):  # the result line's dash, on a Windows console too
+        sys.stdout.reconfigure(encoding="utf-8")
     print("=" * 70)
     print("CDM-1 END-TO-END VERIFICATION SMOKE TEST")
     print("=" * 70)
@@ -110,6 +112,12 @@ def main():
             print(f"    [+] Recorded Steps in Run History: {len(history)}")
             for step in history:
                 print(f"        - Step {step.get('step')}: Action='{step.get('action')}' | Gate='{step.get('gate_decision')}' | Success={step.get('success')}")
+            # A run that never took a step has no audit trail to verify: say why, instead of a bare signature failure
+            reason = str(run_data.get("pending_reason") or run_data.get("error") or "")
+            if not run_data.get("step_count") and "LLM" in reason:
+                print(f"    [-] The agent took no step: {reason}")
+                print("        Run with an LLM: CDM_LLM_PROVIDER=mock for the offline scripted one (no cost), or a real provider.")
+                success = False
         else:
             print(f"    [-] POST /v1/agent/runs failed ({run_resp.status_code}): {run_resp.text}")
             success = False

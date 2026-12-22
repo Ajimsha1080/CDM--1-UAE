@@ -1,6 +1,6 @@
 # Pinned dependency lock file for CDM-1 (CPU and Linux/Container compatibility)
 torch==2.13.0
-transformers==5.17.0
+transformers==5.25.0
 safetensors==0.8.0
 pydantic==2.13.4
 fastapi==0.143.0
