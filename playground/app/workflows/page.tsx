@@ -160,6 +160,7 @@ function RuleCheckPanel({ name }: { name: string }) {
 /** Where case messages go, in Arabic, from the data the server sends with its English sentence. */
 function destinationAr(llm: TenantLLMStatus): string {
   const r = llm.reader;
+  if (!r) return llm.messages_go_to || "غير معروف: لم يحدد الخادم النموذج الذي يستخدمه."; // an older CDM sends only its sentence
   const model = r?.model || "نموذج غير محدد";
   const at = r?.address ? ` على ${r.address}` : "";
   switch (r?.kind) {

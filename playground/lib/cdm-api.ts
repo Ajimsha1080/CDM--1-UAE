@@ -493,14 +493,27 @@ export type CognitiveStreamEvent =
   | { event: "stage_complete"; stage: string; duration_ms: number; status: string }
   | ({ event: "final_result" } & Partial<CognitiveProcessResponse>);
 
+/**
+ * Where CDM is. NEXT_PUBLIC_CDM_API_URL=same-origin: at the address these pages came from, as on a server where one
+ * HTTPS address serves both (deploy/). Otherwise that variable, or CDM on this computer.
+ */
+export function defaultApiBase(): string {
+  const configured = process.env.NEXT_PUBLIC_CDM_API_URL;
+  if (typeof window !== "undefined") {
+    if (configured === "same-origin") return window.location.origin;
+    if (window.location.origin.includes("3000")) return "http://127.0.0.1:8000";
+  }
+  return (configured && configured !== "same-origin" ? configured : "http://127.0.0.1:8000").replace(/\/$/, "");
+}
+
 class CDMApiClient {
   private baseUrl: string;
   private apiKey: string | null = null;
+  // The server said it gives no developer key (production): it is not asked again while this page is open
+  private noDevKey = false;
 
   constructor() {
-    this.baseUrl = typeof window !== "undefined" && window.location.origin.includes("3000")
-      ? "http://127.0.0.1:8000"
-      : (process.env.NEXT_PUBLIC_CDM_API_URL || "http://127.0.0.1:8000");
+    this.baseUrl = defaultApiBase();
   }
 
   public setBaseUrl(url: string) {
@@ -538,9 +551,11 @@ class CDMApiClient {
     }
     const existing = this.getApiKey();
     if (existing) return existing;
+    if (this.noDevKey) return "";
 
     try {
       const res = await fetch(`${this.baseUrl}/v1/dev/default-key`);
+      if (res.status === 404 || res.status === 403) this.noDevKey = true;
       if (res.ok) {
         const data = await res.json();
         if (data.api_key) {

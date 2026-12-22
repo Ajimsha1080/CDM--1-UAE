@@ -127,7 +127,8 @@ export function Sidebar() {
   const [latency, setLatency] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
   const [apiBase, setApiBase] = useState(
-    (process.env.NEXT_PUBLIC_CDM_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "")
+    (process.env.NEXT_PUBLIC_CDM_API_URL && process.env.NEXT_PUBLIC_CDM_API_URL !== "same-origin"
+      ? process.env.NEXT_PUBLIC_CDM_API_URL : "http://127.0.0.1:8000").replace(/\/$/, "")
   );
   const apiHost = apiBase.replace(/^https?:\/\//, "");
   const { isOpen, close } = useMobileNav();

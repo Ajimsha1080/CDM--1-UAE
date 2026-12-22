@@ -1,8 +1,10 @@
 # CDM on a server
 
-`deploy/docker-compose.server.yml` adds three things to `docker-compose.yml`:
+`deploy/docker-compose.server.yml` adds four things to `docker-compose.yml`:
 
 - **HTTPS** through Caddy, which gets and renews the certificate itself (Let's Encrypt).
+- **The staff pages** at the same address: `https://cdm.example.ae/workflows`, `/answers` and the rest. Caddy sends
+  `/v1` and `/docs` to CDM and every other address to the pages, which call CDM at the address they came from.
 - **CDM itself closed to the outside.** Port 8000 is not published; only Caddy reaches it, over Docker's internal network.
   Caddy also adds security headers: HSTS, nosniff, no framing and no referrer.
 - **A backup every day**, kept in its own volume. The newest 30 are kept (`CDM_BACKUP_KEEP`). The first backup is taken a
@@ -26,11 +28,11 @@ CDM_SECRETS_KEY=<32 random bytes in base64: python -c "import base64,secrets; pr
 CDM_BOOTSTRAP_API_KEY_HASH=<sha256 of your first key: python -c "import hashlib,sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())" cdm_your_key>
 CDM_BOOTSTRAP_TENANT_ID=your_organization
 CDM_LLM_PROVIDER=none
-CDM_CORS_ORIGINS=https://cdm.example.ae
 ```
 
-`CDM_CORS_ORIGINS` lists the web addresses whose pages may call CDM from a browser, such as the staff pages. In
-production none may until it is set.
+The staff pages come from the same address as CDM, so they need no `CDM_CORS_ORIGINS`. Set it only for pages served
+from another address: it lists the web addresses whose pages may call CDM from a browser; in production none may until
+it is set.
 
 Then:
 
@@ -89,5 +91,5 @@ With an LLM reading each message, add the LLM's own time, usually 1 to 3 seconds
 daily backup was taken and restored, with all 7 files checked. Plain HTTP was redirected to HTTPS. Port 8000 was not
 published.
 
-Not included: the playground (the staff pages). Serve it behind the same Caddy, or keep it on staff computers pointed at
-the HTTPS address.
+The staff pages were served through the same HTTPS address on 2026-12-22: the Workflows and Service answers pages
+loaded, every call went to that address, and none failed. Their container uses about 230 MB.
