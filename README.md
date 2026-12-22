@@ -1,4 +1,4 @@
-<h1 align="center">CDM-1</h1>
+<h1 align="center">CDM--1-UAE</h1>
 <h3 align="center">Cognitive AI for UAE government and business decisions, in Arabic</h3>
 <p align="center"><b>منظومة القرار المعرفي</b> — ذكاء معرفي لقرارات الجهات الحكومية والأعمال في دولة الإمارات</p>
 
