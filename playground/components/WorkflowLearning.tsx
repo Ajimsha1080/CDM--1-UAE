@@ -29,12 +29,12 @@ export function WorkflowLearning({
     let live = true;
     cdmApi.getNetworkStatus(name)
       .then((s) => { if (live) { setNetwork(s); setNetworkError(null); } })
-      .catch((e) => { if (live) { setNetwork(null); setNetworkError(e instanceof Error ? e.message : "Could not load."); } });
+      .catch((e) => { if (live) { setNetwork(null); setNetworkError((e instanceof Error && e.message) || t("Could not load.", "تعذّر التحميل.")); } });
     cdmApi.getWorldModel(name)
       .then((w) => { if (live) { setWorld(w); setWorldError(null); } })
-      .catch((e) => { if (live) { setWorld(null); setWorldError(e instanceof Error ? e.message : "Could not load."); } });
+      .catch((e) => { if (live) { setWorld(null); setWorldError((e instanceof Error && e.message) || t("Could not load.", "تعذّر التحميل.")); } });
     return () => { live = false; };
-  }, [name, refresh]);
+  }, [name, refresh, t]);
 
   const net = network?.network;
   const last = network?.auto_retrain?.last;

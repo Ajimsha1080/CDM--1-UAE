@@ -86,6 +86,7 @@ function CognitivePlaygroundContent() {
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<CognitiveProcessResponse | null>(null);
+  const [sessionId, setSessionId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"trace" | "json">("trace");
   const [copied, setCopied] = useState(false);
@@ -130,6 +131,7 @@ function CognitivePlaygroundContent() {
     setLoading(true);
     setError(null);
 
+    const session = "playground_session_" + Date.now().toString(36);
     try {
       const res = await cdmApi.processCognitive({
         text,
@@ -139,8 +141,9 @@ function CognitivePlaygroundContent() {
         prohibited_actions: prohibited.length > 0 ? prohibited : undefined,
         goals: goals.length > 0 ? goals : undefined,
         constraints: constraints.length > 0 ? constraints : undefined,
-        session_id: "playground_session_" + Date.now().toString(36),
+        session_id: session,
       });
+      setSessionId(session);
       setResult(res);
     } catch (err: unknown) {
       setError((err instanceof Error ? err.message : "") || t("Failed to execute cognitive pipeline", "تعذّر تنفيذ المهمة."));
@@ -444,7 +447,10 @@ function CognitivePlaygroundContent() {
           </div>
 
           {activeTab === "trace" ? (
-            <TraceVisualizer result={result} loading={loading} />
+            <>
+              <TraceVisualizer result={result} loading={loading} />
+              {result && !loading && <FeedbackBox key={result.execution_id} sessionId={sessionId} decisionId={result.execution_id} />}
+            </>
           ) : (
             <div className="p-4 bg-white border border-[#E8E5DC] rounded-xl font-mono text-xs overflow-x-auto max-h-[600px] text-[#1C1917] shadow-sm">
               {result ? (
@@ -456,6 +462,40 @@ function CognitivePlaygroundContent() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A person's rating of one answer. Kept apart from learning: it never trains anything. */
+function FeedbackBox({ sessionId, decisionId }: { sessionId: string; decisionId: string }) {
+  const { t } = useLanguage();
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const send = async () => {
+    setState("sending");
+    try {
+      await cdmApi.sendCognitiveFeedback({ session_id: sessionId, decision_id: decisionId, rating, user_comment: comment.trim() || undefined });
+      setState("sent");
+    } catch {
+      setState("failed");
+    }
+  };
+  if (state === "sent") return <p className="text-xs text-[#166534]">{t("Thank you: your rating was kept. It is never used for training.", "شكراً، حُفظ تقييمك، ولا يُستخدم في التدريب إطلاقاً.")}</p>;
+  return (
+    <div className="p-3 rounded-xl border border-[#E8E5DC] bg-white space-y-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <b>{t("Rate this answer", "قيّم هذه الإجابة")}</b>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" aria-pressed={rating === n} onClick={() => setRating(n)}
+            className={`w-7 h-7 rounded-md border ${rating >= n ? "bg-[#1C1917] text-white border-[#1C1917]" : "bg-white border-[#D6D3D1]"}`}>{n}</button>
+        ))}
+      </div>
+      <input dir="auto" maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)}
+        placeholder={t("Comment (optional)", "تعليق (اختياري)")} className="w-full px-3 py-2 rounded-lg luxury-input" />
+      <button type="button" disabled={!rating || state === "sending"} onClick={send}
+        className="px-3 py-1.5 rounded-lg bg-[#1C1917] text-white font-semibold disabled:opacity-50">{t("Send rating", "إرسال التقييم")}</button>
+      {state === "failed" && <p role="alert" className="text-[#9F1239]">{t("The rating could not be sent.", "تعذّر إرسال التقييم.")}</p>}
     </div>
   );
 }

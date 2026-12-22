@@ -30,7 +30,7 @@ const STATUS_AR: Record<ServiceFact["status"], string> = {
   unchecked: "لم يُتحقق منها",
 };
 const SHOWN = 50;
-const messageOf = (err: unknown, fallback = "That did not work.") => (err instanceof Error && err.message) || fallback;
+const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message) || fallback;
 
 /** What a customer's screen does: pick the service first, then read the checked answer. */
 function TryIt({ onDone }: { onDone: () => void }) {
@@ -118,13 +118,25 @@ function FactEditor({ service, approverKey, onDone }: { service: ServiceFact; ap
   const [failed, setFailed] = useState("");
   useEffect(() => {
     let open = true;
-    cdmApi.getServiceText(service).then((r) => open && setText(r.text)).catch((err) => open && setFailed(messageOf(err)));
+    cdmApi.getServiceText(service).then((r) => open && setText(r.text)).catch((err) => open && setFailed(messageOf(err, t("The document could not be loaded.", "تعذّر تحميل المستند."))));
     return () => { open = false; };
-  }, [service]);
+  }, [service, t]);
   const save = async () => {
     setFailed("");
     try {
       await cdmApi.saveServiceFact(service, values, approverKey);
+      onDone();
+    } catch (err) {
+      setFailed(messageOf(err, t("That did not work.", "تعذّر تنفيذ الطلب.")));
+    }
+  };
+  // Staff answer the service again until someone checks it anew
+  const remove = async () => {
+    if (!window.confirm(t("Remove the checked facts? Staff answer this service until someone checks it again.",
+      "إزالة البيانات المتحقق منها؟ سيتولى الموظفون الإجابة عن هذه الخدمة حتى يُتحقق منها مجدداً."))) return;
+    setFailed("");
+    try {
+      await cdmApi.removeServiceFact(service, approverKey);
       onDone();
     } catch (err) {
       setFailed(messageOf(err, t("That did not work.", "تعذّر تنفيذ الطلب.")));
@@ -144,7 +156,12 @@ function FactEditor({ service, approverKey, onDone }: { service: ServiceFact; ap
         {input("fee", t("Fee, with its unit", "الرسوم، مع وحدتها"))}
         {input("duration", t("Time", "المدة"))}
         {input("documents", t("Documents needed", "المستندات المطلوبة"))}
-        <button type="button" onClick={save} disabled={!approverKey || !Object.values(values).some((v) => v.trim())} className={dark}>{t("I checked this: save", "تم التحقق: حفظ")}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={save} disabled={!approverKey || !Object.values(values).some((v) => v.trim())} className={dark}>{t("I checked this: save", "تم التحقق: حفظ")}</button>
+          {service.status !== "unchecked" && (
+            <button type="button" onClick={remove} disabled={!approverKey} className={`${light} text-[#9F1239]`}>{t("Remove checked facts", "إزالة البيانات المتحقق منها")}</button>
+          )}
+        </div>
         {!approverKey && <p className="text-[#78716C]">{t("Enter an approver key above to save.", "أدخل مفتاح المعتمِد أعلاه للحفظ.")}</p>}
         {failed && <p role="alert" className="text-[#9F1239]">{failed}</p>}
       </div>

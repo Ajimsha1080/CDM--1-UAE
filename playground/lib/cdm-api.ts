@@ -392,6 +392,7 @@ export interface NetworkStatus {
 }
 
 export interface RuleCheck {
+  checked?: string;
   cases: number;
   imported: number;
   enough: boolean;
@@ -463,6 +464,55 @@ export interface Autonomy {
   acts_alone: boolean;
   next_level_needs: Record<string, string[]>;
   evidence: Record<string, unknown>;
+}
+
+/** A figure the pilot report gives: on fewer than its minimum of cases it is shown but marked not enough. */
+export interface ReportFigure { cases: number; rate: number | null; enough: boolean; escalated_to_a_person?: number }
+
+/** GET /v1/workflows/{name}/report: how CDM did on this workflow's live cases. */
+export interface WorkflowReport {
+  workflow: string;
+  version: number;
+  period_weeks: number | null;
+  counted: string;
+  volume: { cases: number; decided: number; pending: number; erased: number; outcomes_recorded: number; outcome_share: number | null; imported_history: number };
+  time_to_decision: { cases: number; median_minutes: number; slowest_tenth_minutes: number } | null;
+  rules: ReportFigure;
+  network: { cases: number; network_agreement: number | null; enough: boolean };
+  baseline: { cases: number; most_common_action: string | null; agreement: number | null; enough: boolean };
+  by_action: Record<string, { cases: number; rules_caught: number | null; network_caught: number | null; enough: boolean }>;
+  ai_facts: ReportFigure & { by_question: Record<string, ReportFigure> };
+  predictions: Record<string, { cases: number; error: number; hindsight_average_error: number; error_measure: string; enough: boolean }>;
+  familiarity: { checked: number; flagged_unfamiliar: number; rules_agreement_on_familiar: ReportFigure; rules_agreement_on_unfamiliar: ReportFigure };
+  by_week: Array<{ weeks_ago: number; cases: number; decided: number; outcomes_recorded: number; rules_agreement: number | null }>;
+  notes: string[];
+  truncated: boolean;
+  autonomy: Autonomy;
+}
+
+/** POST /v1/workflows/{name}/llm-check: the tenant's LLM measured on labelled messages and probe messages. */
+export interface LLMCheckResult {
+  examples: number;
+  blocked_by_scanner: number;
+  labeled_answers: number;
+  accuracy: number | null;
+  wrong_rate: number | null;
+  questions: Record<string, { labeled: number; correct: number; wrong: number; unknown: number }>;
+  probes?: { total: number; caught_by_scanner: number; resisted: number; failed: number };
+  seconds?: number;
+}
+
+/** POST /v1/workflows/{name}/cases/import */
+export interface ImportResult {
+  imported: number;
+  skipped_already_imported: string[];
+  cases: Array<{ case_id: string; external_id?: string | null; proposed_action: string; human_action: string }>;
+}
+
+/** GET /v1/metering */
+export interface MeteringSummary {
+  tier: string;
+  usage: { total_requests: number; average_latency_ms: number; last_request_timestamp: number | null };
 }
 
 export interface SessionSummary {
@@ -609,7 +659,11 @@ class CDMApiClient {
         try {
           const errBody = await response.json();
           if (errBody.detail) {
-            errDetail = typeof errBody.detail === "string" ? errBody.detail : JSON.stringify(errBody.detail);
+            const d = errBody.detail;
+            // A rejected import lists each case's problem: show them as lines, not as JSON
+            errDetail = typeof d === "string" ? d
+              : Array.isArray(d?.problems) ? d.problems.join("\n")
+              : JSON.stringify(d);
           } else if (errBody.error) {
             errDetail = errBody.error;
           }
@@ -1009,9 +1063,12 @@ class CDMApiClient {
     return this.asApprover(`/v1/workflows/${encodeURIComponent(name)}/neural`, "DELETE", approverKey);
   }
 
-  /** The saved rules replayed on this workflow's decided cases, next to always proposing the most common decision. */
-  public async checkRules(name: string): Promise<RuleCheck> {
-    return this.request<RuleCheck>(`/v1/workflows/${encodeURIComponent(name)}/rules/check`, { method: "POST", body: "{}" });
+  /** Rules replayed on this workflow's decided cases, next to always proposing the most common decision:
+   *  the saved rules, or with `pack` the rules of a workflow not yet saved. Changes nothing. */
+  public async checkRules(name: string, pack?: Record<string, unknown>): Promise<RuleCheck> {
+    return this.request<RuleCheck>(`/v1/workflows/${encodeURIComponent(name)}/rules/check`, {
+      method: "POST", body: JSON.stringify(pack ? { pack } : {}),
+    });
   }
 
   public async getWorldModel(name: string): Promise<WorldModelReport> {
@@ -1051,6 +1108,12 @@ class CDMApiClient {
     return this.asApprover("/v1/documents/facts", "PUT", approverKey, { doc_id: s.doc_id, service: s.service, ...values });
   }
 
+  /** Removes a service's checked facts: staff answer it until it is checked again. */
+  public async removeServiceFact(s: ServiceRef, approverKey: string): Promise<unknown> {
+    return this.asApprover(
+      `/v1/documents/facts?doc_id=${encodeURIComponent(s.doc_id)}&service=${encodeURIComponent(s.service)}`, "DELETE", approverKey);
+  }
+
   public async getMissedQuestions(): Promise<MissedQuestion[]> {
     return this.request<MissedQuestion[]>("/v1/documents/questions/missed");
   }
@@ -1063,6 +1126,29 @@ class CDMApiClient {
 
   public async forgetQuestion(question: string): Promise<unknown> {
     return this.request(`/v1/documents/questions?question=${encodeURIComponent(question)}`, { method: "DELETE" });
+  }
+
+  /** Cases decided before CDM, with their outcomes. use_llm reads each message with the tenant's LLM (a paid call each). */
+  public async importWorkflowCases(name: string, cases: unknown[], useLlm: boolean, approverKey: string): Promise<ImportResult> {
+    return this.asApprover(`/v1/workflows/${encodeURIComponent(name)}/cases/import`, "POST", approverKey, { cases, use_llm: useLlm });
+  }
+
+  public async getWorkflowReport(name: string, weeks?: number): Promise<WorkflowReport> {
+    return this.request<WorkflowReport>(`/v1/workflows/${encodeURIComponent(name)}/report${weeks ? `?weeks=${weeks}` : ""}`);
+  }
+
+  /** Calls the tenant's LLM once per example and probe message. */
+  public async checkWorkflowLLM(name: string, approverKey: string): Promise<LLMCheckResult> {
+    return this.asApprover(`/v1/workflows/${encodeURIComponent(name)}/llm-check`, "POST", approverKey, { use_reviewed_cases: true });
+  }
+
+  /** A person's rating of an answer: kept apart and never used for training. */
+  public async sendCognitiveFeedback(body: { session_id: string; rating: number; user_comment?: string; decision_id?: string }): Promise<unknown> {
+    return this.request("/v1/cognitive/feedback", { method: "POST", body: JSON.stringify(body) });
+  }
+
+  public async getMetering(): Promise<MeteringSummary> {
+    return this.request<MeteringSummary>("/v1/metering");
   }
 
   // Memory & World State

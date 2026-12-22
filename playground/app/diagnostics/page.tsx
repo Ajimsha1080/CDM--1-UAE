@@ -4,6 +4,7 @@ import React, { useState, useEffect, useEffectEvent } from "react";
 import {
   cdmApi,
   DiagnosticsResponse,
+  MeteringSummary,
   ReadinessResponse,
 } from "../../lib/cdm-api";
 import {
@@ -23,6 +24,7 @@ export default function DiagnosticsPage() {
   const { t } = useLanguage();
   const [diag, setDiag] = useState<DiagnosticsResponse | null>(null);
   const [ready, setReady] = useState<ReadinessResponse | null>(null);
+  const [usage, setUsage] = useState<MeteringSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
@@ -30,12 +32,14 @@ export default function DiagnosticsPage() {
   const fetchDiagnostics = async () => {
     setLoading(true);
     try {
-      const [d, r] = await Promise.all([
+      const [d, r, u] = await Promise.all([
         cdmApi.getDiagnostics().catch(() => null),
         cdmApi.getReadiness().catch(() => null),
+        cdmApi.getMetering().catch(() => null),
       ]);
       setDiag(d);
       setReady(r);
+      setUsage(u);
       setError(null);
     } catch (err: unknown) {
       setError((err instanceof Error ? err.message : "") || t("Failed to fetch diagnostics", "تعذّر تحميل بيانات التشخيص."));
@@ -242,6 +246,17 @@ export default function DiagnosticsPage() {
           </div>
         </div>
       </div>
+
+      {usage && (
+        <div className="p-4 rounded-xl border border-[#E8E5DC] bg-white text-xs space-y-1">
+          <span className="font-semibold text-[#1C1917] text-sm block">{t("Your usage", "استخدامكم")}</span>
+          <p>
+            {t(`${usage.usage.total_requests} metered requests on the ${usage.tier} tier, ${usage.usage.average_latency_ms} ms on average.`,
+               `${usage.usage.total_requests} طلباً محتسباً على فئة ${usage.tier}، بمتوسط ${usage.usage.average_latency_ms} مللي ثانية.`)}
+            {usage.usage.last_request_timestamp ? ` ${t("Last:", "آخرها:")} ${new Date(usage.usage.last_request_timestamp * 1000).toLocaleString()}` : ""}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

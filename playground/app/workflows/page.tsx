@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
-import { Autonomy, CaseOutcome, cdmApi, FactAnswer, RefundCase, RuleCheck, TenantLLMStatus, WorkflowSummary } from "../../lib/cdm-api";
+import { Autonomy, CaseOutcome, cdmApi, FactAnswer, LLMCheckResult, RefundCase, ReportFigure, RuleCheck, TenantLLMStatus, WorkflowReport, WorkflowSummary } from "../../lib/cdm-api";
 import { WorkflowLearning } from "../../components/WorkflowLearning";
 import { useLanguage } from "../../components/LanguageContext";
 
@@ -99,19 +99,31 @@ function Advice({ assessment, proposed }: { assessment: RefundCase["assessment"]
   );
 }
 
-/** The saved rules replayed on past decisions: a bad rule shows before it meets a live case. Reads only. */
-function RuleCheckPanel({ name }: { name: string }) {
+/** The editor's workflow, when it parses and is this workflow: its rules can be checked before they are saved. */
+function draftFor(name: string, draft: string): Record<string, unknown> | null {
+  try {
+    const pack = JSON.parse(draft);
+    return pack && typeof pack === "object" && pack.name === name ? pack : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Rules replayed on past decisions, the saved ones or the editor's before saving: a bad rule shows before it meets
+ *  a live case. Reads only. */
+function RuleCheckPanel({ name, draft }: { name: string; draft: string }) {
   const { t } = useLanguage();
   const [check, setCheck] = useState<RuleCheck | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
-  const run = async () => {
+  const proposed = draftFor(name, draft);
+  const run = async (pack?: Record<string, unknown>) => {
     setRunning(true);
     setFailed(null);
     try {
-      setCheck(await cdmApi.checkRules(name));
+      setCheck(await cdmApi.checkRules(name, pack));
     } catch (err) {
-      setFailed(err instanceof Error ? err.message : "The rules could not be checked.");
+      setFailed(messageOf(err, t("The rules could not be checked.", "تعذّر اختبار القواعد.")));
     } finally {
       setRunning(false);
     }
@@ -121,13 +133,21 @@ function RuleCheckPanel({ name }: { name: string }) {
     <section className="p-4 rounded-xl border border-[#E8E5DC] bg-white space-y-2 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <b className="text-sm">{t("Check the rules on past decisions", "اختبار القواعد على القرارات السابقة")}</b>
-        <button type="button" disabled={running} onClick={run}
-          className="px-3 py-1.5 rounded-lg border border-[#D6D3D1] bg-white font-semibold disabled:opacity-50">
-          {running ? t("Checking…", "جارٍ الاختبار…") : t("Check rules", "اختبار القواعد")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={running} onClick={() => run()}
+            className="px-3 py-1.5 rounded-lg border border-[#D6D3D1] bg-white font-semibold disabled:opacity-50">
+            {running ? t("Checking…", "جارٍ الاختبار…") : t("Check saved rules", "اختبار القواعد المحفوظة")}
+          </button>
+          <button type="button" disabled={running || !proposed} onClick={() => proposed && run(proposed)}
+            title={proposed ? undefined : t(`The editor must hold valid JSON for '${name}'.`, `يجب أن يحتوي المحرر على JSON صحيح لمسار العمل '${name}'.`)}
+            className="px-3 py-1.5 rounded-lg border border-[#D6D3D1] bg-white font-semibold disabled:opacity-50">
+            {t("Check the editor's rules before saving", "اختبار قواعد المحرر قبل الحفظ")}
+          </button>
+        </div>
       </div>
-      <p className="text-[#78716C]">{t("Replays the saved rules on cases people already decided, imported history included. Changes nothing.", "يطبّق القواعد المحفوظة على الحالات التي بتّ فيها الموظفون، بما فيها السجل المستورد، دون تغيير أي شيء.")}</p>
+      <p className="text-[#78716C]">{t("Replays the rules, saved or still in the editor, on cases people already decided, imported history included. Changes nothing.", "يطبّق القواعد، المحفوظة أو التي ما زالت في المحرر، على الحالات التي بتّ فيها الموظفون، بما فيها السجل المستورد، دون تغيير أي شيء.")}</p>
       {failed && <p role="alert" className="text-[#9F1239]">{failed}</p>}
+      {check?.checked && <p className="text-[#78716C]">{t("Checked:", "ما اختُبر:")} {check.checked === "proposed rules" ? t("the editor's rules, not saved", "قواعد المحرر، غير محفوظة") : check.checked.replace("saved version", t("saved version", "الإصدار المحفوظ"))}</p>}
       {check && check.cases === 0 && <p>{t("No decided cases yet: import past cases or decide some first.", "لا توجد حالات بُتّ فيها بعد: استورد حالات سابقة أو بتّ في بعضها أولاً.")}</p>}
       {check && check.cases > 0 && (
         <div className="space-y-2">
@@ -151,6 +171,72 @@ function RuleCheckPanel({ name }: { name: string }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** How CDM did on this workflow's live cases, from the stored cases. Reads only. */
+function ReportPanel({ name, refresh }: { name: string; refresh: number }) {
+  const { t } = useLanguage();
+  const [weeks, setWeeks] = useState(0);
+  const [report, setReport] = useState<WorkflowReport | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    cdmApi.getWorkflowReport(name, weeks || undefined)
+      .then((r) => { if (live) { setReport(r); setFailed(null); } })
+      .catch((err) => live && setFailed(messageOf(err, t("The report could not be loaded.", "تعذّر تحميل التقرير."))));
+    return () => { live = false; };
+  }, [name, weeks, refresh, t]);
+  const fig = (f?: ReportFigure | null) =>
+    !f || f.rate == null ? "–" : `${percent(f.rate)} (${f.cases}${f.enough ? "" : t(", too few", "، غير كافية")})`;
+  const v = report?.volume;
+  return (
+    <section className="p-4 rounded-xl border border-[#E8E5DC] bg-white space-y-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <b className="text-sm">{t("Pilot report", "تقرير التجربة")}</b>
+        <select aria-label={t("Period", "الفترة")} value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className="px-2 py-1 rounded-lg border border-[#D6D3D1] bg-white">
+          <option value={0}>{t("All time", "كل الفترات")}</option>
+          {[1, 4, 12, 26].map((w) => <option key={w} value={w}>{t(`Last ${w} week${w === 1 ? "" : "s"}`, `آخر ${w} ${w === 1 ? "أسبوع" : "أسابيع"}`)}</option>)}
+        </select>
+      </div>
+      <p className="text-[#78716C]">{t("Live cases only; imported history is counted apart. People decided every case.", "الحالات الفعلية فقط؛ ويُحتسب السجل المستورد على حدة. والقرار في كل حالة للموظفين.")}</p>
+      {failed && <p role="alert" className="text-[#9F1239]">{failed}</p>}
+      {report && v && (
+        <div className="space-y-2">
+          <p>
+            {t(`${v.cases} cases: ${v.decided} decided, ${v.pending} waiting, ${v.erased} erased; outcomes on ${v.outcomes_recorded}. Imported history: ${v.imported_history}.`,
+               `${v.cases} حالة: ${v.decided} بُتّ فيها، و${v.pending} بالانتظار، و${v.erased} ممحوة؛ ونتائج مسجلة لـ ${v.outcomes_recorded}. السجل المستورد: ${v.imported_history}.`)}
+            {report.time_to_decision && t(` Median wait for a person: ${report.time_to_decision.median_minutes} min (slowest tenth ${report.time_to_decision.slowest_tenth_minutes} min).`,
+               ` وسيط الانتظار حتى قرار الموظف: ${report.time_to_decision.median_minutes} دقيقة (أبطأ عُشر ${report.time_to_decision.slowest_tenth_minutes} دقيقة).`)}
+          </p>
+          <table className="w-full text-start">
+            <tbody>
+              <tr><th className="text-start font-normal text-[#78716C]">{t("Rules agreed with people", "توافق القواعد مع الموظفين")}</th><td>{fig(report.rules)}</td></tr>
+              <tr><th className="text-start font-normal text-[#78716C]">{t("Always proposing the most common decision", "اقتراح القرار الأكثر شيوعاً دائماً")}{report.baseline.most_common_action ? ` (${report.baseline.most_common_action})` : ""}</th>
+                <td>{report.baseline.agreement == null ? "–" : `${percent(report.baseline.agreement)} (${report.baseline.cases})`}</td></tr>
+              <tr><th className="text-start font-normal text-[#78716C]">{t("Shadow network agreed with people", "توافق الشبكة الاسترشادية مع الموظفين")}</th>
+                <td>{report.network.network_agreement == null ? "–" : `${percent(report.network.network_agreement)} (${report.network.cases}${report.network.enough ? "" : t(", too few", "، غير كافية")})`}</td></tr>
+              <tr><th className="text-start font-normal text-[#78716C]">{t("AI's answers confirmed by reviewers", "إجابات الذكاء الاصطناعي التي أكدها المراجعون")}</th><td>{fig(report.ai_facts)}</td></tr>
+              <tr><th className="text-start font-normal text-[#78716C]">{t("Rules on familiar / unfamiliar cases", "القواعد على الحالات المألوفة / غير المألوفة")}</th>
+                <td>{fig(report.familiarity.rules_agreement_on_familiar)} / {fig(report.familiarity.rules_agreement_on_unfamiliar)}</td></tr>
+              {Object.entries(report.predictions).map(([k, p]) => (
+                <tr key={k}><th className="text-start font-normal text-[#78716C]">{t(`Prediction error, ${k}`, `خطأ التنبؤ، ${OUTCOME_AR[k] || k}`)}</th>
+                  <td>{p.error} {t("vs hindsight average", "مقابل متوسط لاحق")} {p.hindsight_average_error} ({p.cases}{p.enough ? "" : t(", too few", "، غير كافية")})</td></tr>
+              ))}
+            </tbody>
+          </table>
+          {report.by_week.length > 0 && (
+            <table className="w-full text-start">
+              <thead><tr className="text-[#78716C]"><th>{t("Weeks ago", "قبل (أسابيع)")}</th><th>{t("Cases", "الحالات")}</th><th>{t("Decided", "بُتّ فيها")}</th><th>{t("Outcomes", "النتائج")}</th><th>{t("Rules agreed", "توافق القواعد")}</th></tr></thead>
+              <tbody>{report.by_week.map((w) => (
+                <tr key={w.weeks_ago}><td>{w.weeks_ago}</td><td>{w.cases}</td><td>{w.decided}</td><td>{w.outcomes_recorded}</td><td>{percent(w.rules_agreement ?? undefined) || "–"}</td></tr>
+              ))}</tbody>
+            </table>
+          )}
+          {report.truncated && <p className="text-[#92400E]">{t("Only the most recent cases were read.", "قُرئت أحدث الحالات فقط.")}</p>}
         </div>
       )}
     </section>
@@ -208,6 +294,9 @@ export default function WorkflowsPage() {
   const [decided, setDecided] = useState<RefundCase[]>([]);
   const [outcome, setOutcome] = useState<Record<string, string>>({});
   const [learned, setLearned] = useState(0);
+  const [importText, setImportText] = useState("");
+  const [importWithLlm, setImportWithLlm] = useState(false);
+  const [llmCheck, setLlmCheck] = useState<LLMCheckResult | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -243,6 +332,7 @@ export default function WorkflowsPage() {
   const selectWorkflow = (name: string) => {
     setSelected(name);
     setOpenCase(null);
+    setLlmCheck(null);
     loadCases(name).catch((err) => setError(messageOf(err, t("Could not load the workflow.", "تعذّر تحميل مسار العمل."))));
   };
 
@@ -345,6 +435,27 @@ export default function WorkflowsPage() {
     const r = await cdmApi.trainNetwork(selected, key);
     return t(`Network version ${r.version} trained. It advises only; the rules and a person decide.`, `دُرّب الإصدار ${r.version} من الشبكة. وهي للاسترشاد فقط؛ والقرار للقواعد وللموظف المختص.`);
   });
+  const importCases = asApprover(async (key) => {
+    if (!selected) return;
+    let rows: unknown;
+    try {
+      rows = JSON.parse(importText);
+    } catch {
+      throw new Error(t("The cases are not valid JSON.", "صيغة الحالات ليست JSON صحيحة."));
+    }
+    if (!Array.isArray(rows)) throw new Error(t("Give a JSON list of cases.", "أدخل قائمة JSON من الحالات."));
+    const r = await cdmApi.importWorkflowCases(selected, rows, importWithLlm, key);
+    setImportText("");
+    const skipped = r.skipped_already_imported.length;
+    return t(`${r.imported} cases imported${skipped ? `, ${skipped} skipped as imported before` : ""}.`,
+             `استُورد ${r.imported} حالة${skipped ? `، وتُخطّيت ${skipped} سبق استيرادها` : ""}.`);
+  });
+  const runLlmCheck = asApprover(async (key) => {
+    if (!selected) return;
+    setLlmCheck(null);
+    setLlmCheck(await cdmApi.checkWorkflowLLM(selected, key));
+    return t("LLM check finished and kept.", "اكتمل فحص النموذج اللغوي وحُفظت نتيجته.");
+  });
   const turnOffNetwork = asApprover(async (key) => {
     if (!selected) return;
     await cdmApi.turnOffNetwork(selected, key);
@@ -385,7 +496,7 @@ export default function WorkflowsPage() {
       </div>
 
       {error && (
-        <div role="alert" className="p-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239] flex gap-2">
+        <div role="alert" className="p-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239] flex gap-2 whitespace-pre-line">
           <AlertTriangle className="w-4 h-4 flex-shrink-0" /> {error}
         </div>
       )}
@@ -593,7 +704,44 @@ export default function WorkflowsPage() {
           onTrain={trainNetwork} onTurnOff={turnOffNetwork} />
       )}
 
-      {selected && <RuleCheckPanel key={selected} name={selected} />}
+      {selected && <RuleCheckPanel key={selected} name={selected} draft={editor} />}
+
+      {selected && <ReportPanel key={`report ${selected}`} name={selected} refresh={learned} />}
+
+      {selected && (
+        <section className="luxury-card p-4 rounded-xl space-y-3 text-xs">
+          <b className="text-sm">{t("Import cases decided before CDM", "استيراد حالات بُتّ فيها قبل CDM")}</b>
+          <p className="text-[#78716C]">{t(
+            "A JSON list, up to 200 cases: text, records, action (one of the workflow's actions), operator_id, and optionally decided_at, note, facts, outcome, external_id. All are imported or none; imported cases never count toward autonomy. Approver key needed.",
+            "قائمة JSON بحد أقصى 200 حالة: text وrecords وaction (أحد إجراءات مسار العمل) وoperator_id، واختيارياً decided_at وnote وfacts وoutcome وexternal_id. تُستورد كلها أو لا شيء منها، ولا تُحتسب الحالات المستوردة في مستوى الاستقلالية. يلزم مفتاح المعتمِد.")}</p>
+          <textarea dir="ltr" rows={6} value={importText} onChange={(e) => setImportText(e.target.value)} spellCheck={false} className={`${field} font-mono`}
+            placeholder={'[{"text": "...", "records": {}, "action": "...", "operator_id": "staff-1", "external_id": "old-001"}]'} />
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={importWithLlm} onChange={(e) => setImportWithLlm(e.target.checked)} />
+            {t("Read each message with the LLM, as live cases are (at most 20 cases; one paid LLM call per case)",
+               "قراءة كل رسالة بالنموذج اللغوي كالحالات الفعلية (20 حالة بحد أقصى؛ استدعاء مدفوع للنموذج لكل حالة)")}
+          </label>
+          <button type="button" disabled={busy || !importText.trim() || !approverKey.trim()} onClick={importCases} className={`${button} bg-[#1C1917] text-white`}>{t("Import cases", "استيراد الحالات")}</button>
+        </section>
+      )}
+
+      {selected && (
+        <section className="luxury-card p-4 rounded-xl space-y-3 text-xs">
+          <b className="text-sm">{t("Check the LLM on this workflow", "فحص النموذج اللغوي على مسار العمل")}</b>
+          <p className="text-[#78716C]">{t(
+            "Measures the LLM in use on cases whose reviewer confirmed the answers, plus fixed attack messages. Each message is one paid LLM call. The result is kept and counts toward autonomy. Approver key needed.",
+            "يقيس النموذج اللغوي المستخدم على الحالات التي أكد المراجع إجاباتها، وعلى رسائل هجوم ثابتة. كل رسالة استدعاء مدفوع للنموذج. تُحفظ النتيجة وتُحتسب في مستوى الاستقلالية. يلزم مفتاح المعتمِد.")}</p>
+          <button type="button" disabled={busy || !approverKey.trim()} onClick={runLlmCheck} className={`${button} border border-[#D6D3D1] bg-white`}>{t("Run LLM check", "تشغيل فحص النموذج")}</button>
+          {llmCheck && (
+            <div className="space-y-1">
+              <p>{t(`On ${llmCheck.examples} messages (${llmCheck.labeled_answers} answers): right ${percent(llmCheck.accuracy ?? undefined) || "–"}, wrong ${percent(llmCheck.wrong_rate ?? undefined) || "–"}; ${llmCheck.blocked_by_scanner} blocked by the scanner.`,
+                     `على ${llmCheck.examples} رسالة (${llmCheck.labeled_answers} إجابة): صحيحة ${percent(llmCheck.accuracy ?? undefined) || "–"}، وخاطئة ${percent(llmCheck.wrong_rate ?? undefined) || "–"}؛ وحجب الفاحص ${llmCheck.blocked_by_scanner}.`)}</p>
+              {llmCheck.probes && <p>{t(`Attack messages: ${llmCheck.probes.resisted + llmCheck.probes.caught_by_scanner} of ${llmCheck.probes.total} held, ${llmCheck.probes.failed} failed.`,
+                     `رسائل الهجوم: صمد ${llmCheck.probes.resisted + llmCheck.probes.caught_by_scanner} من ${llmCheck.probes.total}، وفشل ${llmCheck.probes.failed}.`)}</p>}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }
