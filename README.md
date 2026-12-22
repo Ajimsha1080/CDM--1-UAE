@@ -27,6 +27,8 @@ and shows what tended to happen after each action. None of the learned parts cha
 staff and measured.
 
 <p align="center">
+  <a href="#how-it-works">How it works</a> •
+  <a href="#how-it-helps">How it helps</a> •
   <a href="#cognitive-ai">Cognitive AI</a> •
   <a href="#uae-arabic">UAE Arabic</a> •
   <a href="#-quickstart-60-seconds">Quickstart</a> •
@@ -35,6 +37,49 @@ staff and measured.
   <a href="#-system-architecture">Architecture</a> •
   <a href="deploy/SERVER.md">Run it on a server</a>
 </p>
+
+---
+
+## How it works
+
+**1. You describe your work once, as a workflow.** No code: a short file of questions, records, actions and rules,
+in Arabic or English. The water and electricity example
+([`docs/packs/uae_utility_service_request.json`](docs/packs/uae_utility_service_request.json)) asks five questions
+about each request (a safety risk? a meter fault? a bill dispute? a new connection? documents attached?), offers three
+actions (send an inspector, review the bill, process the connection), and sets rules such as "a safety risk always goes
+to a person at once".
+
+**2. A request arrives**, in formal Arabic, everyday Emirati or English, with the customer's records:
+
+> العداد يحسب غلط والفاتورة وايد زايدة هالشهر
+> *(the meter is counting wrong and this month's bill is far too high)*
+
+**3. CDM reads it.** The language model answers the workflow's questions, and every "yes" must quote the message:
+meter fault, yes ("العداد يحسب غلط"); bill dispute, yes ("الفاتورة وايد زايدة"). An answer without a real quote is
+thrown away. The dialect reader understands Emirati words such as وايد (very) by putting them in formal Arabic.
+
+**4. CDM thinks it through.** The rules give the proposal and its reason in Arabic: here, *send an inspector to check
+the meter*. Around the proposal CDM shows what staff need to decide well: the most similar past cases and how they
+were decided, what tended to happen after each action, and a warning if this case is unlike anything seen before.
+
+**5. A person decides**, on the Arabic staff page, with one click to accept the proposal or choose another action.
+Anything risky (a safety danger, an amount over the limit, a message that looks like an attack) goes straight to a
+person with the reason.
+
+**6. CDM learns.** The decision and, later, the outcome (was the problem fixed? how long did it take?) are recorded.
+Each workflow's neural network and world model learn from them, and are measured against the staff's own decisions
+before anyone relies on them. Every step is signed, so the record cannot be changed unnoticed.
+
+---
+
+## How it helps
+
+| For | What changes |
+| :--- | :--- |
+| **People who send a request** | A faster, consistent answer, whether they write formal Arabic or everyday Emirati. A danger, such as a shock from a tap, goes straight to a person. Questions about services are answered from facts the organization has checked, not from a model's guesses. |
+| **Staff** | Each case arrives already read, with a proposed action, the reason in Arabic, and similar past cases next to it. Staff decide instead of reading and sorting; unusual cases are flagged so they get extra attention. |
+| **Managers** | The same rules for everyone, written where they can be read and changed. A report on how often the proposals matched the staff's decisions, and on what happened after each action. |
+| **Leadership and auditors** | A signed record of what CDM saw, proposed and who decided. Data can stay inside the UAE with your own model, such as one hosted in the UAE, or with no model at all. Trust is earned from measured results, not assumed. |
 
 ---
 
